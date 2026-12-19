@@ -121,6 +121,7 @@ export class Watcher {
     } catch (error) {
       console.error("[sidecar] service scan failed", error);
     }
+    clearTimeout(this.servicesTimer); // a stop can run a scan between two timed ones: keep one timer
     if (this.timer) this.servicesTimer = setTimeout(() => void this.scanServices(), 5000);
   }
 
@@ -264,15 +265,30 @@ export class Watcher {
   }
 
   /** Stops a service from the Services list, then lists the services again. */
-  async stopService(id: string) {
-    const found = this.found.find((f) => f.id === id);
-    if (!found) throw new Error("It has already stopped.");
-    if (found.starter.kind === "launchd") throw new Error("launchd would start it again: stop it with launchctl.");
+  /**
+   * Stops services from the Services list, all at once, then lists the services
+   * again. One that has already stopped counts as stopped. Throws with what
+   * could not be stopped and why.
+   */
+  async stopServices(ids: string[]) {
     const protect = this.protected();
-    if (protect.has(found.pid)) throw new Error("Sidecar will not stop itself or a Claude Code session.");
-    await this.services.stop(id, found.claudePid, protect);
-    clearTimeout(this.servicesTimer);
+    const results = await Promise.allSettled(
+      ids.map(async (id) => {
+        const found = this.found.find((f) => f.id === id);
+        if (!found) return; // already stopped
+        if (found.starter.kind === "launchd") throw new Error(`${found.name}: launchd would start it again, so stop it with launchctl.`);
+        if (protect.has(found.pid)) throw new Error(`${found.name}: Sidecar will not stop itself or a Claude Code session.`);
+        await this.services.stop(id, found.claudePid, protect).catch((error: Error) => {
+          if (error.message !== "It has already stopped.") throw new Error(`${found.name}: ${error.message}`);
+        });
+      }),
+    );
     await this.scanServices();
+    const failed = results.flatMap((r) => (r.status === "rejected" ? [(r.reason as Error).message] : []));
+    if (failed.length) {
+      const stopped = ids.length - failed.length;
+      throw new Error(`${ids.length > 1 ? `Stopped ${stopped} of ${ids.length}. ` : ""}${failed.join(" ")}`);
+    }
   }
 
   /** Adds what Sidecar knows about the session that started a service: its card, its title, whether it still runs. */

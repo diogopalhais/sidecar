@@ -10,9 +10,14 @@ import { cn } from "@/lib/utils";
 import { duration, fullTime } from "./format.ts";
 import { reveal } from "./reveal.ts";
 
-const SHOW_PORTS = 3;
+const SHOW_PORTS = 2;
+const demo = new URLSearchParams(location.search).has("demo");
+
+/** Services left by a session that has ended: nothing will stop them on its own. */
+const isLeftover = (s: Service) => s.stoppable && s.starter.kind === "agent" && !s.starter.alive;
 
 export function Services({ items, now }: { items: Service[]; now: number }) {
+  const [error, setError] = useState<string>();
   if (!items.length) {
     return (
       <p className="pl-1 text-[12px] text-subtle-foreground">
@@ -20,12 +25,37 @@ export function Services({ items, now }: { items: Service[]; now: number }) {
       </p>
     );
   }
+  const leftovers = items.filter(isLeftover);
+  const n = leftovers.length;
   return (
-    <ul className="flex flex-col gap-3 pl-1">
-      {items.map((s) => (
-        <ServiceRow key={s.id} service={s} now={now} />
-      ))}
-    </ul>
+    <div className="pl-1">
+      <div className="mb-2 flex min-w-0 items-center gap-2 font-mono text-[11px] text-subtle-foreground tabular-nums">
+        <p title={`${items.length} running${n ? `, ${n} of them outlived the session that started ${n === 1 ? "it" : "them"}` : ""}`} className="min-w-0 truncate">
+          {items.length} running
+          {n > 0 && <span className="text-status-waiting-foreground"> · {n} outlived {n === 1 ? "its session" : "their sessions"}</span>}
+        </p>
+        <span className="flex-1" />
+        {n > 0 && (
+          <StopButton
+            ids={leftovers.map((s) => s.id)}
+            label={n === 1 ? "Stop it" : `Stop those ${n}`}
+            confirm={`Confirm: stop ${n}`}
+            title={`Stop the ${n === 1 ? "service" : `${n} services`} whose session has ended, with the processes ${n === 1 ? "it" : "they"} started:\n${leftovers.map((s) => `${s.name} ${s.ports.map((p) => `:${p}`).join(" ")}`).join("\n")}`}
+            onError={setError}
+          />
+        )}
+      </div>
+      {error && (
+        <p role="status" className="-mt-1 mb-2 text-[12px] text-status-waiting-foreground">
+          {error}
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {items.map((s) => (
+          <ServiceRow key={s.id} service={s} now={now} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -36,7 +66,7 @@ function ServiceRow({ service: s, now }: { service: Service; now: number }) {
   return (
     <li className="min-w-0 text-[12px]">
       <div className="flex min-w-0 items-baseline gap-2">
-        <p title={s.command} className="min-w-0 truncate text-foreground">
+        <p title={s.command} className="min-w-[3ch] truncate text-foreground">
           {s.name}
         </p>
         <span className="flex shrink-0 items-baseline gap-1.5 font-mono text-[11px] tabular-nums">
@@ -70,7 +100,16 @@ function ServiceRow({ service: s, now }: { service: Service; now: number }) {
         <span title={`Started ${fullTime(s.startedAt)}`} className="shrink-0 font-mono text-[11px] text-subtle-foreground tabular-nums">
           {duration(now - s.startedAt)}
         </span>
-        {s.stoppable && <StopService service={s} onError={setError} />}
+        {s.stoppable && (
+          <StopButton
+            ids={[s.id]}
+            label="Stop"
+            confirm="Confirm stop"
+            name={s.name}
+            title={`Stop ${s.name} and the processes it started (SIGTERM, then SIGKILL after 3 seconds)`}
+            onError={setError}
+          />
+        )}
       </div>
       <Who starter={s.starter} />
       <How service={s} />
@@ -89,10 +128,11 @@ function ServiceRow({ service: s, now }: { service: Service; now: number }) {
 }
 
 /**
- * Stops the service and every process under it. Two clicks, like the session's
+ * Stops services and every process under them. Two clicks, like the session's
  * Stop: a stopped server cannot be brought back from here.
  */
-function StopService({ service: s, onError }: { service: Service; onError: (m?: string) => void }) {
+function StopButton(props: { ids: string[]; label: string; confirm: string; title: string; name?: string; onError: (m?: string) => void }) {
+  const { ids, label, confirm, title, name, onError } = props;
   const [state, setState] = useState<"idle" | "armed" | "stopping">("idle");
   useEffect(() => {
     if (state !== "armed") return;
@@ -105,12 +145,16 @@ function StopService({ service: s, onError }: { service: Service; onError: (m?: 
     if (state === "idle") return setState("armed");
     setState("stopping");
     onError(undefined);
-    if (new URLSearchParams(location.search).has("demo")) return setState("idle");
-    const res = await fetch(`/api/service/stop?id=${encodeURIComponent(s.id)}`, { method: "POST" }).catch(() => undefined);
+    if (demo) return setState("idle");
+    const res = await fetch("/api/service/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    }).catch(() => undefined);
     setState("idle");
     if (!res?.ok) {
       onError((res && (await res.text())) || "Could not reach the Sidecar server.");
-      setTimeout(() => onError(undefined), 5000);
+      setTimeout(() => onError(undefined), 8000);
     }
   }
 
@@ -118,15 +162,15 @@ function StopService({ service: s, onError }: { service: Service; onError: (m?: 
     <button
       type="button"
       onClick={click}
-      aria-label={state === "armed" ? `Confirm: stop ${s.name}` : `Stop ${s.name}`}
-      title={`Stop ${s.name} and the processes it started (SIGTERM, then SIGKILL after 3 seconds)`}
+      aria-label={name ? (state === "armed" ? `Confirm: stop ${name}` : `Stop ${name}`) : undefined}
+      title={title}
       className={cn(
         "relative -my-1 inline-flex h-6 shrink-0 items-center gap-1 self-center rounded-md px-1.5 font-mono text-[11px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         state === "idle" ? "text-subtle-foreground hover:bg-foreground/5 hover:text-foreground" : "bg-destructive/10 text-destructive",
       )}
     >
       <Square size={10} strokeWidth={2.5} aria-hidden />
-      {state === "armed" ? "Confirm stop" : state === "stopping" ? "Stopping…" : "Stop"}
+      {state === "armed" ? confirm : state === "stopping" ? "Stopping…" : label}
     </button>
   );
 }
@@ -146,24 +190,25 @@ function Who({ starter: st }: { starter: ServiceStarter }) {
   const name = st.title ?? (st.sessionId ? `session ${st.sessionId.slice(0, 8)}` : "a session");
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-muted-foreground">
-      <span className="shrink-0">{st.agent}</span>
+      <span title={st.agent} className="max-w-[45%] shrink-0 truncate">
+        {st.agent}
+      </span>
       <span aria-hidden className="shrink-0 text-subtle-foreground">·</span>
       {st.sessionKey ? (
         <button
           type="button"
           onClick={() => reveal(st.sessionKey!)}
-          title={`${name}\nShow this session's card`}
+          title={`${name}${st.jobId ? `\nJob ${st.jobId}` : ""}\nShow this session's card`}
           className="inline-flex min-w-0 items-baseline gap-1.5 rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
         >
           <AgentAvatar hash={st.sessionKey} size={12} className="shrink-0 self-center" />
           <span className="truncate">{name}</span>
         </button>
       ) : (
-        <span title={st.sessionId ? `${name}\nSession ${st.sessionId}` : name} className="min-w-0 truncate">
+        <span title={[name, st.jobId && `Job ${st.jobId}`, st.sessionId && `Session ${st.sessionId}`].filter(Boolean).join("\n")} className="min-w-0 truncate">
           {name}
         </span>
       )}
-      {st.jobId && <span className="shrink-0 font-mono text-[11px] text-subtle-foreground">job {st.jobId}</span>}
       {!st.alive && (
         <span
           title="The session that started it has ended, and the service still runs"

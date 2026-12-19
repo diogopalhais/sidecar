@@ -279,24 +279,31 @@ function sidecar(): Plugin {
           );
       });
 
-      // Stops a service from the Services list: the process tree that listens on the port.
+      // Stops services from the Services list: for each, the process tree that listens on the port. Body: { ids: [...] }.
       server.middlewares.use("/api/service/stop", (req, res) => {
         if (!allowed(req)) {
           res.statusCode = 403;
           return res.end();
         }
-        const id = new URL(req.url ?? "", "http://x").searchParams.get("id") ?? "";
-        watcher.stopService(id).then(
-          () => {
-            res.statusCode = 204;
-            res.end();
-          },
-          (error: unknown) => {
-            res.statusCode = 409;
-            res.setHeader("Content-Type", "text/plain; charset=utf-8");
-            res.end(error instanceof Error ? error.message : String(error));
-          },
-        );
+        readJson(req)
+          .then((body) => {
+            const ids = (body as { ids?: unknown })?.ids;
+            if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !ids.every((id) => typeof id === "string")) {
+              throw new Error("Name the services to stop.");
+            }
+            return watcher.stopServices(ids);
+          })
+          .then(
+            () => {
+              res.statusCode = 204;
+              res.end();
+            },
+            (error: unknown) => {
+              res.statusCode = 409;
+              res.setHeader("Content-Type", "text/plain; charset=utf-8");
+              res.end(error instanceof Error ? error.message : String(error));
+            },
+          );
       });
 
       server.middlewares.use("/api/dismiss", (req, res) => {
