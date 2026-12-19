@@ -1,0 +1,592 @@
+// Watches every Claude Code session on this Mac without installing anything.
+//
+// Sources, both written by Claude Code itself:
+// - ~/.claude/sessions/<pid>.json: one file per running process, with its
+//   status (busy, idle …), name and working directory. Undocumented.
+// - ~/.claude/projects/<cwd>/<sessionId>.jsonl: the transcript. Internal format.
+
+import { execFile } from "node:child_process";
+import { readdir, readFile, access } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { promisify } from "node:util";
+import { GitHub } from "./github.ts";
+import { HookStore } from "./hooks.ts";
+import { readPlan } from "./plan.ts";
+import { firstSentence, suggestion } from "./suggest.ts";
+import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
+import { gitState, repoRoot } from "./git.ts";
+import { pathFor, readSetup, readSkills } from "./setup.ts";
+import { SkillUsageScanner } from "./skill-usage.ts";
+import { editors, openInEditor } from "./editor.ts";
+import { readJobs } from "./jobs.ts";
+import { keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
+import { ancestorIn, focus, forget, terminalOf } from "./terminal.ts";
+import { TranscriptReader } from "./transcript.ts";
+import type { FileChanges, Job, Project, Session, SessionState, Snapshot } from "./types.ts";
+
+const run = promisify(execFile);
+const CLAUDE = join(homedir(), ".claude");
+const REGISTRY = join(CLAUDE, "sessions");
+const PROJECTS = join(CLAUDE, "projects");
+
+interface RegistryEntry {
+  pid: number;
+  sessionId: string;
+  cwd: string;
+  startedAt: number;
+  kind?: string;
+  status?: string;
+  name?: string;
+  statusUpdatedAt?: number;
+  sessionSince?: number;
+  waitingFor?: string; // with status "waiting", such as "permission prompt"
+}
+
+interface Tracked {
+  session: Session;
+  reader?: TranscriptReader;
+  readerFor?: string; // the sessionId the reader belongs to
+}
+
+function alive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+async function exists(path: string) {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export class Watcher {
+  private tracked = new Map<string, Tracked>();
+  private projects = new Map<string, Project>();
+  private projectOf = new Map<string, { key: string; name: string; repo?: string }>();
+  private dismissed = new Set<string>();
+  private timer?: NodeJS.Timeout;
+  private busy = false;
+  private last = "";
+  private listeners = new Set<(s: Snapshot) => void>();
+  private hooks = new HookStore();
+  readonly github = new GitHub(() => this.emit());
+  private usage = new SkillUsageScanner();
+  private jobs: Job[] = [];
+  private usageTimer?: ReturnType<typeof setInterval>;
+  private summarizer = new Summarizer(() => void this.tick());
+  private hooksSeen = false;
+  private firstScan = true;
+  sound = true;
+  /** Called when a session starts waiting on you. */
+  onAlert?: (session: Session) => void;
+
+  start(intervalMs = 1000) {
+    if (this.timer) return;
+    void this.tick();
+    this.timer = setInterval(() => void this.tick(), intervalMs);
+    this.github.start();
+    this.usageTimer = setInterval(() => void this.usage.scan(), 5 * 60_000);
+    setTimeout(() => void this.usage.scan(), 3000);
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.github.stop();
+    clearInterval(this.usageTimer);
+  }
+
+  subscribe(listener: (s: Snapshot) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Brings the session's terminal pane to the front. */
+  async jump(key: string) {
+    const s = this.tracked.get(key)?.session;
+    if (!s) throw new Error("This session is no longer running.");
+    if (s.state === "ended") throw new Error("This session has ended.");
+    if (s.kind === "bg") throw new Error("Background sessions have no terminal pane.");
+    await focus(await terminalOf(s.pid));
+  }
+
+  /** Picks option `index` of the menu on screen, if the menu is still the one you saw. */
+  async choose(key: string, index: number, label: string) {
+    const s = this.actionable(key);
+    const terminal = await terminalOf(s.pid);
+    const menu = parseMenu(await readScreen(terminal));
+    if (!menu) throw new Error("The prompt is no longer open.");
+    if (menu.options[index]?.label !== label) throw new Error("The prompt changed. Look at it again.");
+    await pressKeys(terminal, keysFor(menu, index));
+    setTimeout(() => void this.tick(), 400);
+  }
+
+  /** Types a message into an idle session and sends it. */
+  async reply(key: string, text: string) {
+    const s = this.actionable(key);
+    const message = text.trim();
+    if (!message) throw new Error("The message is empty.");
+    if (s.state !== "idle") throw new Error("You can reply only when the session is idle.");
+    const terminal = await terminalOf(s.pid);
+    await typeText(terminal, message);
+    await new Promise((r) => setTimeout(r, 150)); // let the paste land before Enter
+    await pressKeys(terminal, ["enter"]);
+  }
+
+  /** Runs /compact in an idle session, typed as you would, so its slash menu picks it. */
+  async compact(key: string) {
+    const s = this.actionable(key);
+    if (s.state !== "idle") throw new Error("You can compact only when the session is idle.");
+    const terminal = await terminalOf(s.pid);
+    await typeText(terminal, "/compact", { paste: false });
+    await new Promise((r) => setTimeout(r, 300)); // let the slash menu open
+    await pressKeys(terminal, ["enter"]);
+  }
+
+  /** Presses Esc in a working session, which stops its turn. */
+  async interrupt(key: string) {
+    const s = this.actionable(key);
+    if (s.state !== "working") throw new Error("The session is not working.");
+    await pressKeys(await terminalOf(s.pid), ["escape"]);
+  }
+
+  private actionable(key: string) {
+    const s = this.tracked.get(key)?.session;
+    if (!s) throw new Error("This session is no longer running.");
+    if (!canAct(s)) throw new Error("Sidecar can act only on sessions in iTerm or Rex.");
+    return s;
+  }
+
+  private async readMenu(terminal: Awaited<ReturnType<typeof terminalOf>>) {
+    try {
+      return parseMenu(await readScreen(terminal));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** A Claude Code hook event, from bin/sidecar-hook. */
+  hook(payload: unknown) {
+    this.hooksSeen = true;
+    if (this.hooks.event(payload)) void this.tick();
+  }
+
+  /** The status line's JSON, from bin/sidecar-statusline. */
+  statusLine(payload: unknown) {
+    if (this.hooks.status(payload)) void this.tick();
+  }
+
+  setSound(on: boolean) {
+    this.sound = on;
+    this.emit(true);
+  }
+
+  dismiss(key: string) {
+    const t = this.tracked.get(key);
+    if (t?.session.state !== "ended") return;
+    this.dismissed.add(key);
+    this.tracked.delete(key);
+    this.emit(true);
+  }
+
+  /** Setup files and skills for the shown projects; starts a usage scan if the last one is over a minute old. */
+  async setup() {
+    const projects = this.snapshot().projects.map((p) => ({ key: p.key, name: p.name }));
+    if (!this.usage.scanning && Date.now() - (this.usage.scannedAt ?? 0) > 60_000) void this.usage.scan();
+    const [groups, skills, editor] = await Promise.all([readSetup(projects), readSkills(projects, this.usage.totals()), editors()]);
+    return { groups, skills, editor, usage: { scanning: this.usage.scanning, scannedAt: this.usage.scannedAt, days: 30 } };
+  }
+
+  /** Opens a file from the Setup or Skills list in your editor. */
+  async open(id: string) {
+    const path = pathFor(id);
+    if (!path) throw new Error("That file is not in the list any more. Reopen the list.");
+    await openInEditor(path);
+  }
+
+  snapshot(): Snapshot {
+    const sessions = [...this.tracked.values()].map((t) => t.session).sort((a, b) => a.startedAt - b.startedAt);
+    const used = new Set(sessions.map((s) => s.projectKey));
+    const projects = [...this.projects.values()].filter((p) => used.has(p.key)).sort((a, b) => a.firstSeen - b.firstSeen);
+    return {
+      now: Date.now(),
+      sound: this.sound,
+      hooks: this.hooksSeen,
+      prs: this.github.state,
+      limits: this.hooks.limits,
+      projects,
+      sessions,
+    };
+  }
+
+  private emit(force = false) {
+    const snap = this.snapshot();
+    const { now: _now, ...rest } = snap;
+    const key = JSON.stringify(rest);
+    if (!force && key === this.last) return;
+    this.last = key;
+    for (const l of this.listeners) l(snap);
+  }
+
+  private async tick() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await this.scan();
+      this.firstScan = false;
+      const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
+      this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
+      this.emit();
+    } catch (error) {
+      console.error("[sidecar] scan failed", error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async scan() {
+    const now = Date.now();
+    const seen = new Set<string>();
+    this.jobs = await readJobs();
+    let files: string[] = [];
+    try {
+      files = (await readdir(REGISTRY)).filter((f) => f.endsWith(".json"));
+    } catch {
+      // No registry yet: Claude Code has not run on this Mac.
+    }
+
+    for (const file of files) {
+      let entry: RegistryEntry;
+      try {
+        entry = JSON.parse(await readFile(join(REGISTRY, file), "utf8"));
+      } catch {
+        continue; // being written
+      }
+      if (!entry.pid || !entry.sessionId || !entry.cwd) continue;
+      if (entry.cwd === SUMMARIZER_DIR) continue; // Sidecar's own summary call
+      if (!alive(entry.pid)) continue;
+      const key = `${entry.pid}-${entry.startedAt}`;
+      if (this.dismissed.has(key)) continue;
+      seen.add(key);
+      await this.update(key, entry, now);
+    }
+
+    // Background jobs from today that have no live process still get a card:
+    // a finished one shows its result, a blocked one waits on you.
+    const liveIds = new Set([...this.tracked.values()].filter((t) => seen.has(t.session.key)).map((t) => t.session.sessionId));
+    for (const job of this.jobs) {
+      if (job.sessionIds.some((id) => liveIds.has(id)) || !job.cwd || job.updatedAt < startOfToday()) continue;
+      const key = `job-${job.id}`;
+      if (this.dismissed.has(key)) continue;
+      seen.add(key);
+      await this.updateJob(key, job, now);
+    }
+
+    // A session started from inside another one (a `claude` run by a Bash tool,
+    // say) belongs to that session: its card shows it.
+    const live = new Map<number, string>();
+    for (const [key, t] of this.tracked) if (seen.has(key) && t.session.pid) live.set(t.session.pid, key);
+    const pids = new Set(live.keys());
+    for (const key of seen) {
+      const s = this.tracked.get(key)!.session;
+      const parent = s.pid ? await ancestorIn(s.pid, pids) : undefined; // job cards have no process
+      s.parentKey = parent ? live.get(parent) : undefined;
+    }
+
+    // A process that left the registry, or died, has ended. It stays until
+    // dismissed or until the day ends.
+    const today = startOfToday();
+    for (const [key, t] of this.tracked) {
+      const s = t.session;
+      if (!seen.has(key) && s.state !== "ended") {
+        forget(s.pid);
+        s.state = "ended";
+        s.stateSince = now;
+        s.endedAt = now;
+        s.waiting = undefined;
+        s.parentKey = undefined; // an ended session stands alone
+      }
+      if (s.state === "ended" && (s.endedAt ?? now) < today) this.tracked.delete(key);
+    }
+  }
+
+  private async update(key: string, entry: RegistryEntry, now: number) {
+    let t = this.tracked.get(key);
+    const project = await this.project(entry.cwd, now);
+    if (!t) {
+      t = {
+        session: {
+          key,
+          pid: entry.pid,
+          sessionId: entry.sessionId,
+          kind: entry.kind ?? "interactive",
+          registryStatus: entry.status ?? "",
+          state: "unknown",
+          stateSince: entry.statusUpdatedAt ?? now,
+          title: entry.name ?? basename(entry.cwd),
+          cwd: entry.cwd,
+          projectKey: project.key,
+          projectName: project.name,
+          startedAt: entry.startedAt,
+          activeSince: entry.sessionSince ?? entry.startedAt,
+          transcriptFound: false,
+          terminal: "other",
+          waits: [],
+        },
+      };
+      this.tracked.set(key, t);
+    }
+    const s = t.session;
+    s.sessionId = entry.sessionId;
+    s.kind = entry.kind ?? s.kind;
+    s.registryStatus = entry.status ?? "";
+    s.cwd = entry.cwd;
+    s.activeSince = entry.sessionSince ?? entry.startedAt;
+    const terminal = await terminalOf(entry.pid);
+    s.terminal = entry.kind === "bg" ? "other" : terminal.app;
+    s.terminalName = terminal.app === "other" ? terminal.name : undefined;
+    s.projectKey = project.key;
+    s.projectName = project.name;
+
+    // /clear starts a new transcript in the same process.
+    if (t.readerFor !== entry.sessionId) {
+      const path = await this.transcriptPath(entry.cwd, entry.sessionId);
+      t.reader = path ? new TranscriptReader(path) : undefined;
+      t.readerFor = path ? entry.sessionId : undefined;
+    }
+    const r = t.reader;
+    if (r) {
+      try {
+        await r.update();
+        s.transcriptFound = true;
+      } catch {
+        s.transcriptFound = false;
+      }
+      s.branch = r.branch;
+      s.model = r.model;
+      s.contextTokens = r.contextTokens;
+      s.lastPrompt = r.lastPrompt;
+      s.action = r.action;
+      s.waiting = r.waiting;
+      s.activity = r.activity.snapshot();
+      const reports = r.reports.list();
+      s.reports = reports.length ? reports : undefined;
+    }
+    s.title = entry.name || r?.aiTitle || basename(entry.cwd);
+
+    // Hooks add permission prompts, and the status line adds cost and context use.
+    const hook = this.hooks.get(entry.sessionId);
+    if (!s.waiting && hook?.waiting) s.waiting = hook.waiting;
+    if (!r) s.waiting = hook?.waiting;
+    // The registry also says when a session waits, and why; it needs no hooks.
+    if (!s.waiting && entry.status === "waiting") {
+      const why = entry.waitingFor ?? "";
+      s.waiting = {
+        kind: /permission/i.test(why) ? "permission" : /plan/i.test(why) ? "plan" : "question",
+        text: why ? why[0]!.toUpperCase() + why.slice(1) : "Needs you",
+        since: entry.statusUpdatedAt ?? now,
+      };
+    }
+    // A background job's own record: its name, its status line, and whether it is blocked on you.
+    const job = this.jobs.find((j) => j.sessionIds.includes(entry.sessionId));
+    s.job = job;
+    if (job) {
+      s.title = entry.name || job.name || s.title;
+      s.lastPrompt ??= job.intent;
+      if (!s.waiting && job.state === "blocked") s.waiting = { kind: "job", text: job.detail ?? "Needs you", since: job.updatedAt };
+    }
+    s.cost = hook?.cost;
+    s.permissionMode = hook?.permissionMode ?? job?.permissionMode;
+    s.contextPercent = hook?.contextPercent;
+    s.linesAdded = hook?.linesAdded;
+    s.linesRemoved = hook?.linesRemoved;
+    s.repo = hook?.repo;
+    s.crons = hook?.crons;
+
+    // Claude Code's task list first; a plan file for sessions without one.
+    const tasks = r?.steps ?? [];
+    const plan = tasks.length ? undefined : await readPlan(entry.sessionId);
+    s.progress = tasks.length
+      ? { source: "tasks", steps: tasks.map((t) => ({ ...t })) }
+      : plan?.length
+        ? { source: "plan", steps: plan }
+        : undefined;
+
+    const state = this.state(entry, s);
+    const wait = s.waits.at(-1);
+    if (wait && !wait.until && (state !== "waiting" || wait.kind !== s.waiting?.kind || wait.text !== s.waiting?.text)) {
+      wait.until = now;
+    }
+    if (state === "waiting" && s.waiting && (!wait || wait.until)) {
+      s.waits.push({ kind: s.waiting.kind, text: s.waiting.text, since: s.waiting.since });
+      if (s.waits.length > 20) s.waits.shift();
+      if (!this.firstScan && s.state !== "waiting") this.onAlert?.(s);
+    }
+    s.suggestion = state === "idle" ? suggestion(r?.lastReply) : undefined;
+    s.proposal = s.suggestion && r?.lastReply ? this.summarizer.get(r.lastReply) : undefined;
+    s.outcome = state === "idle" ? firstSentence(r?.lastReply) : undefined;
+    s.outcomeAt = r?.lastReplyAt;
+    s.recap = r?.recap;
+    s.files = r && r.edited.size ? await fileChanges(s.cwd, r.edited) : undefined;
+
+    // While a session waits, read its menu from the screen, so the window can offer the same choices.
+    s.menu = state === "waiting" && canAct(s) ? await this.readMenu(terminal) : undefined;
+
+    if (state !== s.state) {
+      s.stateSince = s.state === "unknown" && state !== "waiting" ? entry.statusUpdatedAt ?? now : now;
+      if (state === "waiting" && s.waiting) s.stateSince = s.waiting.since;
+      s.state = state;
+    }
+  }
+
+  /** A card for a background job with no live process. */
+  private async updateJob(key: string, job: Job, now: number) {
+    const project = await this.project(job.cwd!, now);
+    let t = this.tracked.get(key);
+    const state: SessionState = job.state === "done" ? "ended" : job.state === "blocked" ? "waiting" : "background";
+    if (!t) {
+      t = {
+        session: {
+          key,
+          pid: 0,
+          sessionId: job.sessionIds[0] ?? job.id,
+          kind: "bg",
+          registryStatus: job.state,
+          state,
+          stateSince: job.updatedAt,
+          title: job.name ?? `Job ${job.id}`,
+          cwd: job.cwd!,
+          projectKey: project.key,
+          projectName: project.name,
+          startedAt: job.createdAt,
+          activeSince: job.createdAt,
+          transcriptFound: false,
+          terminal: "other",
+          waits: [],
+        },
+      };
+      this.tracked.set(key, t);
+    }
+    const s = t.session;
+    if (s.state !== state && state === "waiting" && !this.firstScan) this.onAlert?.(s);
+    if (s.state !== state) s.stateSince = job.updatedAt;
+    s.state = state;
+    s.registryStatus = job.state;
+    s.title = job.name ?? s.title;
+    s.job = job;
+    s.lastPrompt = job.intent;
+    s.permissionMode = job.permissionMode;
+    s.endedAt = state === "ended" ? job.updatedAt : undefined;
+    s.waiting = state === "waiting" ? { kind: "job", text: job.detail ?? "Needs you", since: job.updatedAt } : undefined;
+    s.outcome = job.result;
+    s.outcomeAt = job.updatedAt;
+  }
+
+  private state(entry: RegistryEntry, s: Session): SessionState {
+    if (s.waiting) return "waiting";
+    if (entry.kind === "bg") return "background";
+    switch (entry.status) {
+      case "busy":
+        return "working";
+      case "idle":
+        return "idle";
+      default:
+        return "unknown";
+    }
+  }
+
+  private async transcriptPath(cwd: string, sessionId: string) {
+    const guess = join(PROJECTS, cwd.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+    if (await exists(guess)) return guess;
+    try {
+      for (const dir of await readdir(PROJECTS)) {
+        const path = join(PROJECTS, dir, `${sessionId}.jsonl`);
+        if (await exists(path)) return path;
+      }
+    } catch {
+      // no projects folder
+    }
+    return undefined;
+  }
+
+  /** Groups worktrees of one repo under the repo's main folder. */
+  private async project(cwd: string, now: number) {
+    let p = this.projectOf.get(cwd);
+    if (!p) {
+      let root = cwd;
+      try {
+        const { stdout } = await run("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], {
+          timeout: 2000,
+        });
+        const common = stdout.trim();
+        root = basename(common) === ".git" ? dirname(common) : common.replace(/\.git$/, "");
+      } catch {
+        // not a git folder: the folder is the project
+      }
+      p = { key: root, name: basename(root), repo: await githubRepo(cwd) };
+      this.projectOf.set(cwd, p);
+    }
+    if (!this.projects.has(p.key)) this.projects.set(p.key, { ...p, firstSeen: now });
+    return p;
+  }
+}
+
+/** owner/name when the folder's origin remote is on github.com. */
+async function githubRepo(cwd: string) {
+  try {
+    const { stdout } = await run("git", ["-C", cwd, "remote", "get-url", "origin"], { timeout: 2000 });
+    return parseGithubRemote(stdout.trim());
+  } catch {
+    return undefined;
+  }
+}
+
+/** git@github.com:o/r.git, https://github.com/o/r and ssh://git@github.com/o/r all give "o/r". */
+export function parseGithubRemote(url: string) {
+  const m = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url);
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/** Sessions Sidecar can type into: live, in a terminal pane it can reach. */
+export function canAct(s: Session) {
+  return s.state !== "ended" && s.kind !== "bg" && (s.terminal === "iTerm" || s.terminal === "Rex");
+}
+
+/** The session's edited files, each in its own repo (a session can edit files outside its folder). */
+async function fileChanges(cwd: string, edited: Set<string>): Promise<FileChanges> {
+  const home = homedir();
+  const own = await repoRoot(cwd);
+  const files = await Promise.all(
+    [...edited].map(async (raw) => {
+      const path = resolve(cwd, raw);
+      const root = await repoRoot(dirname(path));
+      const git = root ? await gitState(root) : undefined;
+      const label = !root
+        ? path.replace(home, "~")
+        : root === own
+          ? relative(root, path)
+          : `${basename(root)}/${relative(root, path)}`;
+      return { path, label, root, uncommitted: !!git?.uncommitted.has(path), outside: !root };
+    }),
+  );
+  let ahead: number | undefined;
+  for (const root of new Set(files.map((f) => f.root).filter((r): r is string => !!r))) {
+    const n = (await gitState(root))?.ahead;
+    if (n !== undefined) ahead = (ahead ?? 0) + n;
+  }
+  return { ahead, edited: files.map(({ root: _, ...f }) => f) };
+}

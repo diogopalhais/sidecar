@@ -1,0 +1,243 @@
+// The shape the window receives. Shared by the core and the UI.
+
+export type SessionState =
+  | "working" // the session is running a turn
+  | "waiting" // the session waits for your answer to a question or a plan
+  | "idle" // the turn ended; the session waits for your next message
+  | "background" // a background session (claude --bg)
+  | "ended" // the process is gone
+  | "unknown"; // the registry reports a status this version does not know
+
+export interface CurrentAction {
+  tool: string;
+  verb: string; // "Running", "Editing" …
+  target: string; // "pnpm test", "app.tsx" …
+  since: number; // epoch ms
+  done: boolean; // the tool returned
+}
+
+export interface Waiting {
+  kind: "question" | "plan" | "permission" | "job"; // job: a background job is blocked on you
+  text: string;
+  since: number;
+}
+
+export type StepStatus = "pending" | "in_progress" | "completed";
+
+export interface Step {
+  id: string;
+  subject: string; // "Build the progress list"
+  activeForm?: string; // "Building the progress list", shown while in progress
+  status: StepStatus;
+}
+
+export interface Progress {
+  /** tasks: Claude Code's task list (TaskCreate, TaskUpdate, TodoWrite).
+      plan: a checklist file in ~/.claude/sidecar/plans/<sessionId>.md */
+  source: "tasks" | "plan";
+  steps: Step[];
+}
+
+export interface ToolEvent {
+  id: string;
+  tool: string;
+  verb: string;
+  target: string;
+  time: number;
+  status: "running" | "done" | "error";
+}
+
+/** One prompt from you and the tool calls that followed it. */
+export interface Turn {
+  id: string;
+  prompt: string;
+  time: number;
+  endedAt?: number;
+  durationMs?: number;
+  tools: ToolEvent[]; // the last 40
+  toolCount: number;
+}
+
+/** Work a session started that runs on its own: a subagent, a background command or a monitor. */
+export interface AgentRun {
+  id: string;
+  kind: "subagent" | "shell" | "monitor";
+  label: string;
+  type?: string; // subagent type, such as Explore
+  background: boolean;
+  started: number;
+  ended?: number;
+  status: "running" | "done" | "failed" | "stopped";
+  summary?: string;
+}
+
+export interface ActivityData {
+  turns: Turn[]; // newest first
+  agents: AgentRun[];
+  tools: Record<string, number>;
+  skills: Record<string, number>;
+  toolTotal: number;
+}
+
+export type ReportKind = "issue" | "diversion" | "insight" | "follow_up" | "decision" | "risk" | "milestone";
+
+/** Something Claude reported with the Sidecar tool. */
+export interface Report {
+  id: string;
+  kind: ReportKind;
+  title: string;
+  detail?: string;
+  causedBy?: "user" | "claude" | "external"; // diversions only
+  time: number;
+}
+
+/** A loop or scheduled prompt in a session (CronCreate, /loop with an interval). */
+export interface Cron {
+  id: string;
+  schedule: string; // cron expression
+  recurring: boolean;
+  prompt: string;
+  nextAt?: number;
+}
+
+/** A choice Claude Code shows in the terminal: permission, question, plan or folder trust. */
+export interface Menu {
+  question?: string;
+  options: { label: string; detail?: string }[];
+  selected: number; // where the cursor is
+}
+
+/** One time a session waited on you. */
+export interface WaitRecord {
+  kind: Waiting["kind"];
+  text: string;
+  since: number;
+  until?: number;
+}
+
+export interface Session {
+  key: string; // stable for the life of the process: pid + start time
+  pid: number;
+  sessionId: string;
+  kind: string; // "interactive" | "bg" | …
+  registryStatus: string; // raw status from ~/.claude/sessions
+  state: SessionState;
+  stateSince: number;
+  title: string;
+  cwd: string;
+  projectKey: string;
+  projectName: string;
+  branch?: string;
+  startedAt: number; // process start
+  activeSince: number; // start of the current conversation (resets on /clear)
+  endedAt?: number;
+  model?: string;
+  contextTokens?: number;
+  lastPrompt?: string;
+  action?: CurrentAction;
+  waiting?: Waiting;
+  progress?: Progress;
+  activity?: ActivityData;
+  cost?: number; // US dollars, from the status line
+  linesAdded?: number;
+  linesRemoved?: number;
+  repo?: string; // owner/name on GitHub, from the status line
+  contextPercent?: number; // from the status line
+  waits: WaitRecord[]; // newest last, at most 20
+  reports?: Report[]; // newest first
+  crons?: Cron[]; // as of the session's last Stop event
+  menu?: Menu; // read from the terminal screen while the session waits
+  suggestion?: string; // while idle: the next step Claude asked you to approve, in its words
+  proposal?: Proposal | "pending"; // that next step summarised by Haiku; "pending" while the call runs
+  outcome?: string; // while idle: the first sentence of Claude's last reply
+  outcomeAt?: number; // when that reply was written
+  recap?: { text: string; at: number }; // Claude Code's own "while you were away" summary, the latest one
+  files?: FileChanges; // files this session edited, with their git state
+  permissionMode?: string; // from hook events: "default", "plan", "acceptEdits", "auto", "bypassPermissions"
+  job?: Job; // a background job's own record, for background sessions
+  parentKey?: string; // the live session that started this one, found through the process tree
+  transcriptFound: boolean;
+  terminal: "iTerm" | "Rex" | "other"; // where the session runs; iTerm and Rex panes can be focused
+  terminalName?: string; // TERM_PROGRAM for other terminals
+}
+
+/** Files a session edited with its Edit and Write tools. Changes made through Bash are not listed. */
+export interface FileChanges {
+  /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
+  edited: { path: string; label: string; uncommitted: boolean; outside: boolean }[]; // outside: in no git repo
+  ahead?: number; // commits not yet pushed, in the repos these files are in
+}
+
+/** A background job, from ~/.claude/jobs/<id>/state.json and timeline.jsonl. */
+export interface Job {
+  id: string; // the short id Claude Code shows
+  name?: string;
+  state: string; // "working", "blocked" (waiting on you) or "done"
+  detail?: string; // what it is doing now, or where it stopped
+  intent?: string; // your latest request
+  result?: string; // its answer, once done
+  links: { kind: string; url: string; label: string }[]; // PRs and other things it made
+  tasks: { kind: string; label: string; startedAt?: number }[]; // shells and monitors it runs
+  tokens?: number;
+  createdAt: number;
+  updatedAt: number;
+  permissionMode?: string;
+  timeline: { at: number; state: string; detail?: string }[]; // newest first, repeats merged
+  sessionIds: string[];
+  cwd?: string;
+}
+
+/** What accepting Claude's proposed next step will do. */
+export interface Proposal {
+  title: string;
+  steps: string[];
+}
+
+export interface Project {
+  key: string;
+  name: string;
+  firstSeen: number;
+  repo?: string; // owner/name on GitHub, from the origin remote
+}
+
+/** An open pull request from GitHub. */
+export interface PullRequest {
+  url: string;
+  repo: string; // owner/name
+  number: number;
+  title: string;
+  draft: boolean;
+  updatedAt: number;
+  role: "review" | "mine"; // your review is requested, or you wrote it
+  author?: string;
+  branch?: string;
+  checks?: "passed" | "failed" | "running" | "none";
+  review?: "approved" | "changes" | "required" | "none";
+  conflict?: boolean;
+  needsYou: boolean;
+  why?: string; // why it needs you: "checks failing", "ready to merge" and so on
+}
+
+export interface PullRequests {
+  items: PullRequest[];
+  /** Each repo's default branch and the state of its checks, by owner/name. */
+  branches: Record<string, { name: string; checks: NonNullable<PullRequest["checks"]> }>;
+  checkedAt?: number;
+  error?: string;
+}
+
+/** Your plan's usage limits, from the newest status line. */
+export interface Limits {
+  fiveHour?: { percent: number; resetsAt: number };
+  week?: { percent: number; resetsAt: number };
+}
+
+export interface Snapshot {
+  now: number;
+  sound: boolean;
+  hooks: boolean; // true once any hook event has arrived
+  prs: PullRequests;
+  limits?: Limits;
+  projects: Project[];
+  sessions: Session[];
+}

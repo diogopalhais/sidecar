@@ -1,0 +1,13 @@
+#!/bin/sh
+# Claude Code status line: sends the session's cost and context use to
+# Sidecar in the background, then prints a short line for the terminal:
+#   Opus 5.5 · 42% context · $1.23
+input=$(cat)
+printf '%s' "$input" | curl -s -m 1 -X POST -H 'Content-Type: application/json' --data-binary @- \
+  http://127.0.0.1:4317/api/statusline >/dev/null 2>&1 &
+printf '%s' "$input" | jq -r '
+  [ (.model.display_name // .model.id // empty),
+    (.context_window.used_percentage // empty | "\(floor)% context"),
+    (.cost.total_cost_usd // empty | "$\((. * 100 | round) / 100)") ]
+  | join(" · ")' 2>/dev/null
+exit 0

@@ -1,0 +1,13 @@
+Claude Code's fullscreen renderer didn't finish starting last time on this machine, so this launch i
+s using the classic renderer. It will try fullscreen again next launch; /tui classic keeps the class
+ic renderer.
+u▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Team
+ ▝▝   ▝▝   /Users/me/project
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Haiku 5.5 · $0
+  ⏸ manual mode on · ← for agents

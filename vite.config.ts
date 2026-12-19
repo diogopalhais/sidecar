@@ -1,0 +1,232 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { execFile } from "node:child_process";
+import type { IncomingMessage } from "node:http";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+import { pickEditor } from "./core/editor.ts";
+import { loadSettings, saveSettings } from "./core/settings.ts";
+import { Watcher } from "./core/watcher.ts";
+
+/** Reads a JSON body of at most 1 MB. */
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > 1024 * 1024) {
+        reject(new Error("too large"));
+        req.destroy();
+      } else chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+// Runs the watcher inside the dev server and streams snapshots to the window
+// with server-sent events. The Tauri app will host the same core later.
+function sidecar(): Plugin {
+  return {
+    name: "sidecar-api",
+    configureServer(server) {
+      const watcher = new Watcher();
+      void loadSettings().then((settings) => watcher.setSound(settings.sound));
+      // A short system sound when a session starts waiting on you.
+      watcher.onAlert = () => {
+        if (watcher.sound) execFile("afplay", ["-v", "0.6", "/System/Library/Sounds/Tink.aiff"], { timeout: 3000 }, () => {});
+      };
+      watcher.start();
+      server.httpServer?.once("close", () => watcher.stop());
+
+      server.middlewares.use("/api/stream", (req, res) => {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        });
+        const send = (snap: unknown) => res.write(`data: ${JSON.stringify(snap)}\n\n`);
+        send(watcher.snapshot());
+        const off = watcher.subscribe(send);
+        const ping = setInterval(() => res.write(": ping\n\n"), 15000);
+        req.on("close", () => {
+          off();
+          clearInterval(ping);
+        });
+      });
+
+      // Only this page may call the actions: a POST from another site's page
+      // carries that site's Origin.
+      const allowed = (req: import("node:http").IncomingMessage) =>
+        req.method === "POST" && (!req.headers.origin || req.headers.origin === `http://${req.headers.host}`);
+
+      server.middlewares.use("/api/jump", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const key = new URL(req.url ?? "", "http://x").searchParams.get("key") ?? "";
+        watcher.jump(key).then(
+          () => {
+            res.statusCode = 204;
+            res.end();
+          },
+          (error: Error) => {
+            res.statusCode = 409;
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(error.message);
+          },
+        );
+      });
+
+      // From bin/sidecar-hook and bin/sidecar-statusline. Answer at once; the
+      // scripts never wait for Sidecar.
+      for (const [path, take] of [
+        ["/api/hook", (body: unknown) => watcher.hook(body)],
+        ["/api/statusline", (body: unknown) => watcher.statusLine(body)],
+      ] as const) {
+        server.middlewares.use(path, (req, res) => {
+          if (!allowed(req)) {
+            res.statusCode = 403;
+            return res.end();
+          }
+          readJson(req).then(take, () => {});
+          res.statusCode = 204;
+          res.end();
+        });
+      }
+
+      server.middlewares.use("/api/sound", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const on = new URL(req.url ?? "", "http://x").searchParams.get("on") === "1";
+        watcher.setSound(on);
+        void loadSettings().then((settings) => saveSettings({ ...settings, sound: on }));
+        res.statusCode = 204;
+        res.end();
+      });
+
+      // Setup files and skills, read when the window asks (they change rarely).
+      server.middlewares.use("/api/setup", (req, res) => {
+        if (req.method !== "GET") {
+          res.statusCode = 405;
+          return res.end();
+        }
+        watcher.setup().then(
+          (data) => {
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify(data));
+          },
+          (error: Error) => {
+            res.statusCode = 500;
+            res.end(error.message);
+          },
+        );
+      });
+
+      // The editor that opens files from the Setup and Skills lists.
+      server.middlewares.use("/api/editor", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const id = new URL(req.url ?? "", "http://x").searchParams.get("id") ?? "";
+        pickEditor(id).then(
+          () => {
+            res.statusCode = 204;
+            res.end();
+          },
+          (error: Error) => {
+            res.statusCode = 400;
+            res.end(error.message);
+          },
+        );
+      });
+
+      server.middlewares.use("/api/open", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const id = new URL(req.url ?? "", "http://x").searchParams.get("id") ?? "";
+        watcher.open(id).then(
+          () => {
+            res.statusCode = 204;
+            res.end();
+          },
+          (error: Error) => {
+            res.statusCode = 409;
+            res.end(error.message);
+          },
+        );
+      });
+
+      // The window asks for fresh PRs when it gains focus.
+      server.middlewares.use("/api/prs/refresh", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        void watcher.github.refresh(true);
+        res.statusCode = 204;
+        res.end();
+      });
+
+      // Actions on a session: pick a menu option, reply, or stop the turn.
+      server.middlewares.use("/api/act", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const key = new URL(req.url ?? "", "http://x").searchParams.get("key") ?? "";
+        readJson(req)
+          .then((body: any) => {
+            if (body?.action === "choose" && Number.isInteger(body.index) && typeof body.label === "string") {
+              return watcher.choose(key, body.index, body.label);
+            }
+            if (body?.action === "reply" && typeof body.text === "string") return watcher.reply(key, body.text.slice(0, 20_000));
+            if (body?.action === "stop") return watcher.interrupt(key);
+            if (body?.action === "compact") return watcher.compact(key);
+            throw new Error("Unknown action.");
+          })
+          .then(
+            () => {
+              res.statusCode = 204;
+              res.end();
+            },
+            (error: unknown) => {
+              res.statusCode = 409;
+              res.setHeader("Content-Type", "text/plain; charset=utf-8");
+              res.end(error instanceof Error ? error.message : String(error));
+            },
+          );
+      });
+
+      server.middlewares.use("/api/dismiss", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        const key = new URL(req.url ?? "", "http://x").searchParams.get("key");
+        if (key) watcher.dismiss(key);
+        res.statusCode = 204;
+        res.end();
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), tailwindcss(), sidecar()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  server: { port: 4317, host: "127.0.0.1" },
+});
