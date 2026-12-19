@@ -16,20 +16,34 @@ const HISTORY = join(homedir(), ".claude", "history.jsonl");
 /** Quotes a path for zsh: 'it'\''s' */
 export const shellQuote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
-const SESSION_ID = /\b[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\b/i;
-
 export async function newSession(dir: string) {
   if (!isAbsolute(dir)) throw new Error("That folder is not a full path.");
   const info = await stat(dir).catch(() => undefined);
   if (!info?.isDirectory()) throw new Error("That folder no longer exists.");
   const bin = await it2();
   if (!bin) throw new Error("iTerm's it2 command was not found: new sessions open in iTerm.");
-  const { stdout } = await run(bin, ["tab", "new"], { timeout: 5000 });
-  // The new tab's session, when it2 prints it; else the active session, which the new tab is.
-  const id = SESSION_ID.exec(stdout)?.[0];
-  await new Promise((r) => setTimeout(r, 400)); // let the shell start
-  const command = `cd -- ${shellQuote(dir)} && claude`;
-  await run(bin, ["session", "run", ...(id ? ["--session", id] : []), command], { timeout: 5000 });
+  const it = async (...args: string[]) => (await run(bin, args, { timeout: 5000 })).stdout;
+  const sessions = async () => new Set((await it("session", "list", "--format", "\\(session.id)")).split("\n").map((l) => l.trim()).filter(Boolean));
+
+  const before = await sessions();
+  try {
+    await it("tab", "new");
+  } catch {
+    // iTerm has no focused window while another app is in front: use its first window.
+    const windows = JSON.parse(await it("window", "list", "--json")) as { id: string }[];
+    if (!windows[0]) throw new Error("iTerm has no window open.");
+    await it("tab", "new", "--window", windows[0].id);
+  }
+  // The new tab's session is the one that was not there before.
+  let id: string | undefined;
+  for (let i = 0; i < 20 && !id; i++) {
+    id = [...(await sessions())].find((s) => !before.has(s));
+    if (!id) await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!id) throw new Error("iTerm opened no new tab.");
+  await new Promise((r) => setTimeout(r, 300)); // let the shell start
+  await it("session", "run", "--session", id, `cd -- ${shellQuote(dir)} && claude`);
+  await it("session", "focus", id).catch(() => {}); // bring it to the front; not needed for it to run
 }
 
 export interface RecentFolder {
