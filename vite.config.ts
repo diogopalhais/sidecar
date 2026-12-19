@@ -228,5 +228,6 @@ function sidecar(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), sidecar()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { port: 4317, host: "127.0.0.1" },
+  // A fixed port: the Toolbelt, the hooks and the status line all look for 4317, so a busy port must fail, not move.
+  server: { port: 4317, strictPort: true, host: "127.0.0.1" },
 });
