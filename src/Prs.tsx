@@ -1,6 +1,6 @@
-import { Check, CircleDashed, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Check, CircleDashed, LoaderCircle, X, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
-import type { Project, PullRequest, PullRequests } from "../core/types.ts";
+import type { LocalRepo, Project, PullRequest, PullRequests, RepoInfo } from "../core/types.ts";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
 import { cn } from "@/lib/utils";
 import { duration } from "./format.ts";
@@ -53,10 +53,12 @@ export function ProjectPrs({ project, prs, now }: { project: Project; prs: PullR
               · {needYou.length} {needYou.length === 1 ? "needs" : "need"} you
             </span>
           )}
+          {project.local?.ahead ? <span> · {project.local.ahead} not pushed</span> : null}
         </span>
       </ChainOfThoughtHeader>
       <ChainOfThoughtContent list={false}>
         <div className="flex flex-col gap-3 pb-1 pl-1">
+          <RepoDetails repo={project.repo} info={prs.repos?.[project.repo]} local={project.local} now={now} />
           {prs.error && <p className="text-[12px] text-destructive">GitHub: {prs.error}</p>}
           {!items.length && !prs.error && (
             <p className="text-[12px] text-subtle-foreground">No open PRs from you or waiting on your review.</p>
@@ -69,6 +71,55 @@ export function ProjectPrs({ project, prs, now }: { project: Project; prs: PullR
         </div>
       </ChainOfThoughtContent>
     </ChainOfThought>
+  );
+}
+
+/** The repo's own details, at the top of the PRs fold. */
+export function RepoDetails({ repo, info, local, now }: { repo: string; info?: RepoInfo; local?: LocalRepo; now: number }) {
+  const facts = [
+    info && `${info.stars} ${info.stars === 1 ? "star" : "stars"}`,
+    info && `${info.issues} open ${info.issues === 1 ? "issue" : "issues"}`,
+    info?.pushedAt && `pushed ${duration(now - info.pushedAt).split(" ")[0]} ago`,
+  ].filter(Boolean);
+  // This folder's side: the branch, then what has not reached GitHub yet (in amber).
+  const mine = [
+    local?.branch && { text: local.branch },
+    local?.ahead && { text: `${local.ahead} ${local.ahead === 1 ? "commit" : "commits"} not pushed`, warn: true },
+    local?.git && local.branch && !local.upstream && { text: "branch not pushed", warn: true },
+    local?.uncommitted && { text: `${local.uncommitted} uncommitted ${local.uncommitted === 1 ? "file" : "files"}` },
+  ].filter((x): x is { text: string; warn?: boolean } => !!x);
+  return (
+    <section aria-label="Repo" className="flex flex-col gap-0.5 text-[12px]">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <a
+          href={info?.url ?? `https://github.com/${repo}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-w-0 items-center gap-0.5 rounded-sm font-mono text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span className="truncate">{repo}</span>
+          <ArrowUpRight size={12} strokeWidth={2} aria-hidden className="shrink-0 text-subtle-foreground" />
+        </a>
+        {info && (
+          <span className="shrink-0 font-mono text-[11px] text-subtle-foreground">
+            {info.private ? "private" : "public"}
+            {info.license && ` · ${info.license}`}
+          </span>
+        )}
+      </div>
+      {info?.description && <p className="line-clamp-2 text-muted-foreground">{info.description}</p>}
+      {facts.length > 0 && <p className="font-mono text-[11px] text-subtle-foreground tabular-nums">{facts.join(" · ")}</p>}
+      {mine.length > 0 && (
+        <p className="font-mono text-[11px] text-subtle-foreground tabular-nums">
+          {mine.map((m, i) => (
+            <span key={m.text}>
+              {i > 0 && " · "}
+              <span className={cn(m.warn && "text-status-waiting-foreground")}>{m.text}</span>
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
   );
 }
 

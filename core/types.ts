@@ -198,6 +198,35 @@ export interface Project {
   name: string;
   firstSeen: number;
   repo?: string; // owner/name on GitHub, from the origin remote
+  local?: LocalRepo; // the folder's own git state, checked every 30 seconds
+}
+
+/** A project folder's git state, for the repo line and the publish helper. */
+export interface LocalRepo {
+  git: boolean; // a git repo at all
+  holdsRepos?: boolean; // not a repo, but holds repos (or is your home folder): no publish helper
+  remote?: string; // origin's URL
+  github?: string; // owner/name, when origin is on GitHub
+  branch?: string;
+  commits?: number;
+  uncommitted?: number; // changed and new files
+  ahead?: number; // commits not pushed
+  upstream?: boolean; // the branch tracks a remote branch
+  hasLicense: boolean;
+  hasReadme: boolean;
+  description?: string; // from package.json
+}
+
+/** A GitHub repo's own details. */
+export interface RepoInfo {
+  url: string;
+  private: boolean;
+  description?: string;
+  stars: number;
+  issues: number; // open
+  pushedAt?: number;
+  license?: string; // SPDX id, such as MIT
+  homepage?: string;
 }
 
 /** An open pull request from GitHub. */
@@ -222,6 +251,8 @@ export interface PullRequests {
   items: PullRequest[];
   /** Each repo's default branch and the state of its checks, by owner/name. */
   branches: Record<string, { name: string; checks: NonNullable<PullRequest["checks"]> }>;
+  /** Each repo's details, by owner/name. */
+  repos?: Record<string, RepoInfo>;
   checkedAt?: number;
   error?: string;
 }

@@ -67,6 +67,9 @@ export function demoSnapshot(): Snapshot {
     limits: { fiveHour: { percent: 34, resetsAt: now + 2 * 3600_000 }, week: { percent: 82, resetsAt: now + 3 * 86400_000 } },
     prs: {
       checkedAt: now - 70_000,
+      repos: {
+        "me/site": { url: "https://github.com/me/site", private: false, description: "My personal site: scrapbook, writing and experiments", stars: 12, issues: 3, pushedAt: now - 2 * 3600_000, license: "MIT" },
+      },
       branches: {
         "me/site": { name: "main", checks: "passed" },
         "me/an-extremely-long-repository-name-for-testing-truncation": { name: "main", checks: "failed" },
@@ -80,7 +83,19 @@ export function demoSnapshot(): Snapshot {
       ],
     },
     projects: [
-      { key: "/Users/me/projects/site", name: "site", firstSeen: now - 60 * min, repo: "me/site" },
+      {
+        key: "/Users/me/projects/notes-tool",
+        name: "notes-tool",
+        firstSeen: now - 20 * min,
+        local: { git: true, branch: "main", commits: 14, uncommitted: 3, hasLicense: false, hasReadme: true, description: "Small notes app with search and export" },
+      },
+      {
+        key: "/Users/me/projects/site",
+        name: "site",
+        firstSeen: now - 60 * min,
+        repo: "me/site",
+        local: { git: true, github: "me/site", remote: "git@github.com:me/site.git", branch: "fix/scrapbook-grid", commits: 210, uncommitted: 4, ahead: 2, upstream: true, hasLicense: true, hasReadme: true },
+      },
       {
         key: "/Users/me/work/an-extremely-long-repository-name-for-testing-truncation",
         name: "an-extremely-long-repository-name-for-testing-truncation",
@@ -186,6 +201,18 @@ export function demoSnapshot(): Snapshot {
           at: now - 2 * 60 * min,
         },
         outcomeAt: now - 3 * 60 * min,
+      }),
+      base({
+        key: "n",
+        title: "Notes tool: first version",
+        state: "idle",
+        stateSince: now - 4 * min,
+        cwd: "/Users/me/projects/notes-tool",
+        projectKey: "/Users/me/projects/notes-tool",
+        projectName: "notes-tool",
+        branch: "main",
+        repo: undefined,
+        outcome: "The notes tool saves, searches and exports notes, and all 12 tests pass.",
       }),
       base({
         key: "d",

@@ -16,6 +16,7 @@ import { readPlan } from "./plan.ts";
 import { firstSentence, suggestion } from "./suggest.ts";
 import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
 import { gitState, repoRoot } from "./git.ts";
+import { localRepo, parseGithubRemote } from "./repo.ts";
 import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
 import { editors, openInEditor } from "./editor.ts";
@@ -76,6 +77,7 @@ function startOfToday() {
 export class Watcher {
   private tracked = new Map<string, Tracked>();
   private projects = new Map<string, Project>();
+  private repoCheckedAt = new Map<string, number>(); // project key → when its git state was last read
   private projectOf = new Map<string, { key: string; name: string; repo?: string }>();
   private dismissed = new Set<string>();
   private timer?: NodeJS.Timeout;
@@ -249,6 +251,7 @@ export class Watcher {
       await this.scan();
       this.firstScan = false;
       const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
+      await this.checkRepos(shown);
       this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
       this.emit();
     } catch (error) {
@@ -256,6 +259,21 @@ export class Watcher {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Reads each shown project's git state every 30 seconds, so a remote added or a push made shows without a restart. */
+  private async checkRepos(shown: Set<string>) {
+    const now = Date.now();
+    const due = [...shown].filter((key) => now - (this.repoCheckedAt.get(key) ?? 0) > 30_000);
+    await Promise.all(
+      due.map(async (key) => {
+        const p = this.projects.get(key);
+        if (!p) return;
+        this.repoCheckedAt.set(key, now);
+        p.local = await localRepo(key);
+        p.repo = p.local.github;
+      }),
+    );
   }
 
   private async scan() {
@@ -553,12 +571,6 @@ async function githubRepo(cwd: string) {
   } catch {
     return undefined;
   }
-}
-
-/** git@github.com:o/r.git, https://github.com/o/r and ssh://git@github.com/o/r all give "o/r". */
-export function parseGithubRemote(url: string) {
-  const m = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url);
-  return m ? `${m[1]}/${m[2]}` : undefined;
 }
 
 /** Sessions Sidecar can type into: live, in a terminal pane it can reach. */

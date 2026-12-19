@@ -8,7 +8,7 @@ import { ToolCallChip } from "@/components/tool-call-chip/tool-call-chip";
 import { cn } from "@/lib/utils";
 import { count, duration, fullTime, model, money, time, tokens } from "./format.ts";
 import { GlobalArea } from "./Global.tsx";
-import { ProjectPrs } from "./Prs.tsx";
+import { ProjectRepo } from "./Repo.tsx";
 import { CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion } from "./Actions.tsx";
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
@@ -176,7 +176,7 @@ function ProjectSection({ project, rows, prs, now }: { project: Project; rows: S
       </h2>
       {open && (
         <div id={bodyId}>
-          <ProjectPrs project={project} prs={prs} now={now} />
+          <ProjectRepo project={project} prs={prs} now={now} sessions={all} />
           <ul className="flex flex-col gap-1">
             {active.map((s) => (
               <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />

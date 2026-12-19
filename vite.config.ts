@@ -5,6 +5,7 @@ import type { IncomingMessage } from "node:http";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { pickEditor } from "./core/editor.ts";
+import { githubAccounts } from "./core/repo.ts";
 import { loadSettings, saveSettings } from "./core/settings.ts";
 import { Watcher } from "./core/watcher.ts";
 
@@ -131,6 +132,18 @@ function sidecar(): Plugin {
             res.end(error.message);
           },
         );
+      });
+
+      // Your GitHub login and organisations, for the "Publish to GitHub" helper.
+      server.middlewares.use("/api/github/accounts", (req, res) => {
+        if (req.method !== "GET") {
+          res.statusCode = 405;
+          return res.end();
+        }
+        void githubAccounts().then((accounts) => {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(accounts));
+        });
       });
 
       // The editor that opens files from the Setup and Skills lists.

@@ -5,7 +5,7 @@
 // changes, and on request when the window gains focus.
 
 import { execFile } from "node:child_process";
-import type { PullRequest, PullRequests } from "./types.ts";
+import type { PullRequest, PullRequests, RepoInfo } from "./types.ts";
 
 const EVERY_MS = 3 * 60_000;
 const MIN_GAP_MS = 20_000; // a focus refresh never runs closer than this
@@ -21,7 +21,9 @@ export function buildQuery(repos: string[]) {
     .map((r, i) => {
       const [owner, name] = r.split("/");
       return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) {
-    nameWithOwner
+    nameWithOwner url isPrivate description stargazerCount pushedAt homepageUrl
+    issues(states: OPEN) { totalCount }
+    licenseInfo { spdxId }
     defaultBranchRef { name target { ... on Commit { statusCheckRollup { state } } } }
   }`;
     })
@@ -88,7 +90,12 @@ export class GitHub {
       const repos = this.repos;
       const answer = JSON.parse(await gh(["api", "graphql", "-f", `query=${buildQuery(repos)}`]));
       if (!answer.data) throw new Error(answer.errors?.[0]?.message ?? "GitHub did not answer.");
-      this.state = { items: toPullRequests(answer.data), branches: toBranches(answer.data, repos), checkedAt: Date.now() };
+      this.state = {
+        items: toPullRequests(answer.data),
+        branches: toBranches(answer.data, repos),
+        repos: toRepos(answer.data, repos),
+        checkedAt: Date.now(),
+      };
     } catch (error) {
       this.state = { ...this.state, error: message(error), checkedAt: Date.now() };
     } finally {
@@ -110,6 +117,27 @@ export function toBranches(data: any, repos: string[]): PullRequests["branches"]
   repos.forEach((repo, i) => {
     const ref = data?.[`r${i}`]?.defaultBranchRef;
     if (ref?.name) out[repo] = { name: ref.name, checks: CHECKS[ref.target?.statusCheckRollup?.state] ?? "none" };
+  });
+  return out;
+}
+
+/** Each repo's details. A repo GitHub cannot find is left out. */
+export function toRepos(data: any, repos: string[]): Record<string, RepoInfo> {
+  const out: Record<string, RepoInfo> = {};
+  repos.forEach((repo, i) => {
+    const r = data?.[`r${i}`];
+    if (!r?.url) return;
+    const license = r.licenseInfo?.spdxId;
+    out[repo] = {
+      url: String(r.url),
+      private: !!r.isPrivate,
+      description: r.description || undefined,
+      stars: Number(r.stargazerCount) || 0,
+      issues: Number(r.issues?.totalCount) || 0,
+      pushedAt: r.pushedAt ? Date.parse(r.pushedAt) : undefined,
+      license: license && license !== "NOASSERTION" ? license : undefined,
+      homepage: r.homepageUrl || undefined,
+    };
   });
   return out;
 }

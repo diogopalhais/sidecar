@@ -43,7 +43,7 @@ test("your PRs need you when they fail, conflict, get changes requested or can m
 
 test("each repo's default branch and its checks; the remote URL gives the repo", async () => {
   const { toBranches, buildQuery } = await import("../core/github.ts");
-  const { parseGithubRemote } = await import("../core/watcher.ts");
+  const { parseGithubRemote } = await import("../core/repo.ts");
   const data = { r0: { defaultBranchRef: { name: "main", target: { statusCheckRollup: { state: "FAILURE" } } } }, r1: null };
   assert.deepEqual(toBranches(data, ["o/a", "o/gone"]), { "o/a": { name: "main", checks: "failed" } });
   assert.match(buildQuery(["o/a", "o/b"]), /author:@me repo:o\/a repo:o\/b/);
