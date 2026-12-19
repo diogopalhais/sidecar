@@ -6,8 +6,7 @@ A window beside your terminal that shows every Claude Code session on your Mac, 
 
 **Website:** [diogopalhais.xyz/sidecar](https://diogopalhais.xyz/sidecar/), with a demo where a session waits until you answer it.
 
-<a href="https://diogopalhais.xyz/sidecar/"><img alt="Sidecar's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Sidecar panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-light.png#gh-light-mode-only"></a>
-<a href="https://diogopalhais.xyz/sidecar/"><img alt="Sidecar's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Sidecar panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png#gh-dark-mode-only"></a>
+<a href="https://diogopalhais.xyz/sidecar/"><img alt="Sidecar's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Sidecar panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png"></a>
 
 ## Features
 
