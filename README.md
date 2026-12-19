@@ -4,12 +4,17 @@
 
 A window beside your terminal that shows every Claude Code session on your Mac, live, and marks the ones that wait on you. Answer prompts, reply or stop a session from it, without finding its tab.
 
+**Website:** [diogopalhais.xyz/sidecar](https://diogopalhais.xyz/sidecar/), with a demo where a session waits until you answer it.
+
+<a href="https://diogopalhais.xyz/sidecar/"><img alt="Sidecar's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Sidecar panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-light.png#gh-light-mode-only"></a>
+<a href="https://diogopalhais.xyz/sidecar/"><img alt="Sidecar's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Sidecar panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png#gh-dark-mode-only"></a>
+
+## Features
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
   <img alt="Sidecar with sample sessions: three projects in columns, sessions waiting on a permission prompt highlighted in amber with Yes and No buttons, and a strip of the sessions that need you at the top" src="docs/images/screenshot-light.png">
 </picture>
-
-## Features
 
 - **Every session, live:** grouped by project in a fixed order. A session that waits on you is highlighted where it is, plays a sound and joins the "Needs you" strip at the top.
 - **What each session is doing:** its state and current tool, the steps of its task list, its subagents and the sessions it started, the files it edited with their git state, cost, context use and permission mode. Cards fold.
