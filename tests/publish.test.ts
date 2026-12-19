@@ -67,3 +67,10 @@ test("a folder's git state: commits, uncommitted files, no remote", async () => 
   assert.equal(state.hasLicense, false);
   assert.equal(state.description, "A test");
 });
+
+test("folder paths are quoted for the shell", async () => {
+  const { shellQuote } = await import("../core/launch.ts");
+  assert.equal(shellQuote("/Users/me/my projects/it's"), `'/Users/me/my projects/it'\\''s'`);
+  const echoed = execFileSync("/bin/zsh", ["-c", `print -r -- ${shellQuote("/a b/it's $HOME")}`]).toString().trim();
+  assert.equal(echoed, "/a b/it's $HOME");
+});

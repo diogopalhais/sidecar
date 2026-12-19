@@ -5,8 +5,15 @@
 
 import { Keyboard } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openSession } from "./NewSession.tsx";
 
 const CARD = "li[id^='s-']";
+const NOTE = "sidecar:note";
+
+/** Shows a short note at the bottom of the window, from anywhere in the page. */
+export function note(text: string) {
+  dispatchEvent(new CustomEvent(NOTE, { detail: text }));
+}
 
 export const SHORTCUTS: [string, string][] = [
   ["↑ ↓", "Move between sessions"],
@@ -16,6 +23,7 @@ export const SHORTCUTS: [string, string][] = [
   ["1–9", "Pick that option of the prompt"],
   ["r", "Reply"],
   ["j", "Open the session's terminal pane"],
+  ["n", "New session in the same project"],
   [".", "Stop the turn (press twice)"],
   ["?", "Show or hide these shortcuts"],
 ];
@@ -80,6 +88,12 @@ export function useShortcuts() {
   }, []);
 
   useEffect(() => {
+    const onNote = (e: Event) => say((e as CustomEvent<string>).detail);
+    addEventListener(NOTE, onNote);
+    return () => removeEventListener(NOTE, onNote);
+  }, [say]);
+
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || typing(e.target)) return;
       const key = e.key;
@@ -102,7 +116,7 @@ export function useShortcuts() {
         return;
       }
 
-      if (!["a", "d", "r", "j", "."].includes(key) && !/^[1-9]$/.test(key)) return;
+      if (!["a", "d", "r", "j", "n", "."].includes(key) && !/^[1-9]$/.test(key)) return;
       e.preventDefault();
       setMessage(undefined); // a note from the last key must not stay up after this one
       if (!card) return say("Pick a session first: press ↓");
@@ -145,6 +159,11 @@ export function useShortcuts() {
           const jump = buttons(card, "jump")[0];
           if (jump) jump.click();
           else say("This session has no iTerm or Rex pane to open");
+          return;
+        }
+        case "n": {
+          const project = card.dataset.project;
+          if (project) void openSession(project, card.dataset.projectName ?? project);
           return;
         }
         case ".": {

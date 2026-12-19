@@ -4,8 +4,9 @@
 // with a fade only on an edge that has more files.
 
 import { ChevronRight, File, Folder, FolderOpen } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useScrollFade } from "@/lib/scroll-fade";
 
 export interface TreeFile {
   /** Path segments are split on "/". A leading "/" or "~" is kept as the first folder. */
@@ -60,24 +61,12 @@ function compact(node: Node): Node {
 
 export function FileTree({ files, strongLabel, className }: { files: TreeFile[]; strongLabel: string; className?: string }) {
   const tree = useMemo(() => buildTree(files), [files]);
-  const box = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ top: false, bottom: false });
-
-  function measure() {
-    const el = box.current;
-    if (!el) return;
-    setEdges({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 });
-  }
-  useEffect(measure);
-
-  const fade = `linear-gradient(to bottom, ${edges.top ? "transparent" : "black"}, black 24px, black calc(100% - 24px), ${edges.bottom ? "transparent" : "black"})`;
+  const scroll = useScrollFade<HTMLDivElement>();
   return (
     <div
-      ref={box}
-      onScroll={measure}
+      {...scroll}
       tabIndex={0}
       aria-label="Edited files"
-      style={{ maskImage: fade, WebkitMaskImage: fade }}
       className={cn(
         "pointer-events-auto relative max-h-64 overflow-y-auto overscroll-contain rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,

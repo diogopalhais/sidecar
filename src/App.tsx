@@ -17,6 +17,7 @@ import { Files } from "./Files.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { ShortcutMessage, ShortcutsButton, ShortcutsHelp, useShortcuts } from "./Keyboard.tsx";
+import { NewSessionButton, NewSessionHeaderButton, NewSessionPanel } from "./NewSession.tsx";
 
 const demo = new URLSearchParams(location.search).has("demo");
 
@@ -27,6 +28,7 @@ export function App() {
   const waiting = count("waiting");
   const { family, topLevel } = useFamily(sessions);
   const keys = useShortcuts();
+  const [starting, setStarting] = useState(false);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -45,9 +47,11 @@ export function App() {
             </>
           ) : null}
         </p>
+        <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
         <ShortcutsButton open={keys.help} onToggle={() => keys.setHelp(!keys.help)} />
         {snapshot && <SoundToggle on={snapshot.sound} />}
       </div>
+      {starting && <NewSessionPanel now={now} onDone={() => setStarting(false)} />}
       {keys.help && <ShortcutsHelp />}
       <NeedsYou sessions={sessions} now={now} />
       </header>
@@ -144,14 +148,14 @@ function ProjectSection({ project, rows, prs, now }: { project: Project; rows: S
 
   return (
     <section aria-labelledby={`p-${project.key}`} className="mt-4 min-w-0">
-      <h2 id={`p-${project.key}`} className="px-1 pb-1.5">
+      <h2 id={`p-${project.key}`} className="flex min-w-0 items-center gap-1 px-1 pb-1.5">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           title={project.key}
           onClick={() => setOpen(!open)}
-          className="group flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-left font-mono text-[11px] text-muted-foreground transition-[color,background-color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+          className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-0.5 text-left font-mono text-[11px] text-muted-foreground transition-[color,background-color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
         >
           <ChevronRight
             size={12}
@@ -173,6 +177,7 @@ function ProjectSection({ project, rows, prs, now }: { project: Project; rows: S
             </span>
           )}
         </button>
+        <NewSessionButton cwd={project.key} name={project.name} />
       </h2>
       {open && (
         <div id={bodyId}>
@@ -330,6 +335,8 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
     <li
       id={`s-${s.key}`}
       data-ok={idle && !!s.suggestion}
+      data-project={s.projectKey}
+      data-project-name={s.projectName}
       title={whyNoJump(s)}
       className={cn(
         "enter relative rounded-lg transition-colors duration-200",

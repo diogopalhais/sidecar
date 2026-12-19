@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { pickEditor } from "./core/editor.ts";
 import { githubAccounts } from "./core/repo.ts";
+import { newSession, recentFolders } from "./core/launch.ts";
 import { loadSettings, saveSettings } from "./core/settings.ts";
 import { Watcher } from "./core/watcher.ts";
 
@@ -132,6 +133,38 @@ function sidecar(): Plugin {
             res.end(error.message);
           },
         );
+      });
+
+      // A new Claude Code session in a folder, in a new iTerm tab.
+      server.middlewares.use("/api/new-session", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        readJson(req)
+          .then((body) => newSession(String((body as { cwd?: unknown })?.cwd ?? "")))
+          .then(
+            () => {
+              res.statusCode = 204;
+              res.end();
+            },
+            (error: Error) => {
+              res.statusCode = 409;
+              res.end(error.message);
+            },
+          );
+      });
+
+      // The folders you used Claude Code in lately, for the header's "New session" list.
+      server.middlewares.use("/api/recent-folders", (req, res) => {
+        if (req.method !== "GET") {
+          res.statusCode = 405;
+          return res.end();
+        }
+        void recentFolders().then((folders) => {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(folders));
+        });
       });
 
       // Your GitHub login and organisations, for the "Publish to GitHub" helper.
