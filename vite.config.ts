@@ -135,6 +135,28 @@ function sidecar(): Plugin {
         );
       });
 
+      // Opens a web link in your default browser. iTerm's Toolbelt drops links that open a new window.
+      server.middlewares.use("/api/open-url", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        readJson(req).then((body) => {
+          const url = String((body as { url?: unknown })?.url ?? "");
+          if (!/^https?:\/\/[^\s]+$/.test(url)) {
+            res.statusCode = 400;
+            return res.end("Only web links open from Sidecar.");
+          }
+          execFile("open", [url], { timeout: 5000 }, (error) => {
+            res.statusCode = error ? 500 : 204;
+            res.end(error ? "Could not open the link." : undefined);
+          });
+        }, () => {
+          res.statusCode = 400;
+          res.end();
+        });
+      });
+
       // A new Claude Code session in a folder, in a new iTerm tab.
       server.middlewares.use("/api/new-session", (req, res) => {
         if (!allowed(req)) {

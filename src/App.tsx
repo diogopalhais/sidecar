@@ -28,6 +28,7 @@ export function App() {
   const waiting = count("waiting");
   const { family, topLevel } = useFamily(sessions);
   const keys = useShortcuts();
+  useOutsideLinks();
   const [starting, setStarting] = useState(false);
 
   return (
@@ -99,6 +100,28 @@ export function App() {
       <ShortcutMessage message={keys.message} />
     </div>
   );
+}
+
+/**
+ * Links to other sites (GitHub, a job's PR) open in your default browser
+ * through the server: iTerm's Toolbelt web view drops links that open a new window.
+ */
+function useOutsideLinks() {
+  useEffect(() => {
+    if (demo) return;
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href^='http']");
+      if (!link || link.origin === location.origin || e.defaultPrevented) return;
+      e.preventDefault();
+      void fetch("/api/open-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: link.href }),
+      }).catch(() => window.open(link.href, "_blank"));
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
 }
 
 /** Sessions started from inside another live session, by the key of that session. */
