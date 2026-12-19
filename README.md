@@ -36,3 +36,7 @@ pnpm test       # transcript reader
 pnpm typecheck
 pnpm probe      # print what the watcher sees, then exit
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
