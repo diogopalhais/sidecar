@@ -103,6 +103,37 @@ export function demoSnapshot(): Snapshot {
         repo: "me/an-extremely-long-repository-name-for-testing-truncation",
       },
     ],
+    services: [
+      {
+        id: "s1", stoppable: true, pid: 80928, name: "astro dev", ports: [4321], network: true, cwd: "/Users/me/projects/site", startedAt: now - 42 * min,
+        command: "node /Users/me/projects/site/node_modules/.bin/../astro/astro.js dev --port 4321 --host",
+        launch: "pnpm dev --port 4321 --host",
+        starter: {
+          kind: "agent", agent: "Claude Code 2.1.353", sessionId: "a", sessionKey: "a", title: "Scrapbook layout fix", alive: true,
+          call: { tool: "Bash", command: "pnpm dev --port 4321 --host > /tmp/dev.log 2>&1", description: "Start the dev server, reachable on the local network", background: true, detached: false, subagent: false, at: now - 42 * min },
+        },
+      },
+      {
+        id: "s2", stoppable: true, pid: 32229, name: "wrangler dev", ports: [8787, 9229, 51952], network: false, cwd: "/Users/me/projects/site/serverless/visitors-counter-with-a-long-folder-name", startedAt: now - 2 * 86400_000 - 5 * 3600_000,
+        command: "node --no-warnings /Users/me/.npm/_npx/3202/node_modules/.bin/wrangler dev --port 8787 --local --persist-to .wrangler/state",
+        starter: {
+          kind: "agent", agent: "Claude Code 2.1.336", sessionId: "gone", title: "Count visitors with a Cloudflare worker and keep the totals in KV", alive: false,
+          call: { tool: "Bash", command: "nohup npx wrangler dev --port 8787 --local --persist-to .wrangler/state > wrangler.log 2>&1 &", description: "Start the worker locally so the counter can be tested", background: false, detached: true, subagent: true, at: now - 2 * 86400_000 - 5 * 3600_000 },
+        },
+      },
+      {
+        id: "s3", stoppable: true, pid: 18118, name: "portless proxy", ports: [1355], network: false, cwd: "/Users/me/work/api/e2e", startedAt: now - 37 * 86400_000,
+        command: "node /Users/me/work/api/node_modules/portless/dist/cli.js proxy start --foreground --port 1355",
+        launch: "portless proxy start --foreground --port 1355",
+        starter: { kind: "terminal", terminal: "iTerm" },
+      },
+      {
+        id: "s4", stoppable: false, pid: 49269, name: "vite", ports: [4317], network: false, cwd: "/Users/me/sidecar", startedAt: now - 5 * 3600_000,
+        command: "node /Users/me/sidecar/node_modules/.bin/vite",
+        launch: "vite",
+        starter: { kind: "launchd", label: "dev.sidecar.server" },
+      },
+    ],
     sessions: [
       base({
         key: "a",

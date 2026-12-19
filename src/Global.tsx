@@ -1,13 +1,14 @@
-import { CalendarClock, ChevronRight, Lightbulb, Puzzle, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronRight, Lightbulb, Puzzle, Server, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Cron, Report, Session, Snapshot } from "../core/types.ts";
 import { cn } from "@/lib/utils";
 import { count, duration, money, time } from "./format.ts";
 import { usePrRefresh } from "./Prs.tsx";
 import { useStored } from "./useStored.ts";
+import { Services } from "./Services.tsx";
 import { Setup, Skills, useSetup } from "./Setup.tsx";
 
-const PARTS = ["none", "insights", "scheduled", "setup", "skills"] as const;
+const PARTS = ["none", "insights", "scheduled", "services", "setup", "skills"] as const;
 type Part = (typeof PARTS)[number];
 
 /** Everything that is not about one session or project: totals, insights and scheduled prompts. */
@@ -31,6 +32,14 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
         <PartButton icon={Lightbulb} label="Insights" n={insights.length} open={open === "insights"} onClick={() => toggle("insights")} />
         <PartButton icon={CalendarClock} label="Scheduled" n={crons.length} open={open === "scheduled"} onClick={() => toggle("scheduled")} />
         <PartButton
+          icon={Server}
+          label="Services"
+          n={snapshot.services.length}
+          title="Dev servers and other processes that listen on a port, with who started them and how"
+          open={open === "services"}
+          onClick={() => toggle("services")}
+        />
+        <PartButton
           icon={SlidersHorizontal}
           label="Setup"
           n={setup?.groups.reduce((n, g) => n + g.files.length, 0) ?? 0}
@@ -51,6 +60,7 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
         <div id="global-part" className="mt-1.5 max-w-3xl max-h-[min(60vh,36rem)] overflow-y-auto overscroll-contain pb-1">
           {open === "insights" && <Insights items={insights} />}
           {open === "scheduled" && <Scheduled items={crons} now={now} />}
+          {open === "services" && <Services items={snapshot.services} now={now} />}
           {open === "setup" && <Setup data={setup} now={now} />}
           {open === "skills" && <Skills data={setup} now={now} />}
         </div>

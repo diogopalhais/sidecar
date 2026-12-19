@@ -21,10 +21,11 @@ import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
 import { editors, openInEditor } from "./editor.ts";
 import { readJobs } from "./jobs.ts";
+import { ServiceScanner, type FoundService } from "./services.ts";
 import { keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
 import { ancestorIn, focus, forget, terminalOf } from "./terminal.ts";
 import { TranscriptReader } from "./transcript.ts";
-import type { FileChanges, Job, Project, Session, SessionState, Snapshot } from "./types.ts";
+import type { FileChanges, Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
 
 const run = promisify(execFile);
 const CLAUDE = join(homedir(), ".claude");
@@ -89,6 +90,9 @@ export class Watcher {
   private usage = new SkillUsageScanner();
   private jobs: Job[] = [];
   private usageTimer?: ReturnType<typeof setInterval>;
+  private services = new ServiceScanner();
+  private found: FoundService[] = [];
+  private servicesTimer?: ReturnType<typeof setTimeout>;
   private summarizer = new Summarizer(() => void this.tick());
   private hooksSeen = false;
   private firstScan = true;
@@ -106,6 +110,18 @@ export class Watcher {
     this.github.start();
     this.usageTimer = setInterval(() => void this.usage.scan(), 5 * 60_000);
     setTimeout(() => void this.usage.scan(), 3000);
+    void this.scanServices();
+  }
+
+  /** Lists the processes that listen on a port every 5 seconds: lsof is too slow for every tick. */
+  private async scanServices() {
+    try {
+      this.found = await this.services.scan();
+      this.emit();
+    } catch (error) {
+      console.error("[sidecar] service scan failed", error);
+    }
+    if (this.timer) this.servicesTimer = setTimeout(() => void this.scanServices(), 5000);
   }
 
   stop() {
@@ -113,6 +129,7 @@ export class Watcher {
     this.timer = undefined;
     this.github.stop();
     clearInterval(this.usageTimer);
+    clearTimeout(this.servicesTimer);
   }
 
   subscribe(listener: (s: Snapshot) => void) {
@@ -235,6 +252,48 @@ export class Watcher {
       limits: this.hooks.limits,
       projects,
       sessions,
+      services: this.found.map((f) => this.service(f)),
+    };
+  }
+
+  /** Processes a service stop must never signal: Sidecar's own server and every live Claude Code session. */
+  private protected() {
+    const pids = new Set([process.pid, process.ppid]);
+    for (const t of this.tracked.values()) if (t.session.pid > 0 && t.session.state !== "ended") pids.add(t.session.pid);
+    return pids;
+  }
+
+  /** Stops a service from the Services list, then lists the services again. */
+  async stopService(id: string) {
+    const found = this.found.find((f) => f.id === id);
+    if (!found) throw new Error("It has already stopped.");
+    if (found.starter.kind === "launchd") throw new Error("launchd would start it again: stop it with launchctl.");
+    const protect = this.protected();
+    if (protect.has(found.pid)) throw new Error("Sidecar will not stop itself or a Claude Code session.");
+    await this.services.stop(id, found.claudePid, protect);
+    clearTimeout(this.servicesTimer);
+    await this.scanServices();
+  }
+
+  /** Adds what Sidecar knows about the session that started a service: its card, its title, whether it still runs. */
+  private service({ claudePid, transcriptTitle, ...f }: FoundService): Service {
+    const stoppable = f.starter.kind !== "launchd" && !this.protected().has(f.pid);
+    if (f.starter.kind !== "agent") return { ...f, stoppable };
+    const { sessionId, jobId } = f.starter;
+    const live = [...this.tracked.values()]
+      .map((t) => t.session)
+      .find((s) => s.state !== "ended" && s.pid > 0 && (s.sessionId === sessionId || (!!claudePid && s.pid === claudePid)));
+    const job = this.jobs.find((j) => (jobId && j.id === jobId) || (sessionId && j.sessionIds.includes(sessionId)));
+    return {
+      ...f,
+      stoppable,
+      starter: {
+        ...f.starter,
+        sessionKey: live?.key,
+        title: live?.title ?? job?.name ?? transcriptTitle,
+        jobId: f.starter.jobId ?? job?.id,
+        alive: !!live || (!!claudePid && alive(claudePid)),
+      },
     };
   }
 

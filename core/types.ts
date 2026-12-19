@@ -263,6 +263,51 @@ export interface Limits {
   week?: { percent: number; resetsAt: number };
 }
 
+/**
+ * A process that listens on a TCP port, such as a dev server, with who started
+ * it and how. Processes of one tree (a server and its workers) are one service.
+ */
+export interface Service {
+  id: string; // pid + start time
+  pid: number;
+  name: string; // "astro dev", "wrangler dev"
+  command: string; // the listening process's command line
+  launch?: string; // the command at the top of its process tree, without runtime or paths, such as "pnpm dev --port 4321"
+  ports: number[];
+  network: boolean; // listens on every interface, so other devices can reach it
+  cwd?: string;
+  startedAt: number;
+  starter: ServiceStarter;
+  stoppable: boolean; // false for Sidecar's own server and launchd jobs, which launchd would start again
+}
+
+export type ServiceStarter =
+  | {
+      kind: "agent";
+      agent: string; // "Claude Code 2.1.336", from AI_AGENT
+      sessionId?: string;
+      title?: string; // the session's title, or its job's name
+      sessionKey?: string; // the live session's card
+      alive: boolean; // the session that started it still runs
+      jobId?: string; // started by a background job
+      call?: ServiceCall; // the tool call that started it, from the transcript
+    }
+  | { kind: "terminal"; terminal: string } // you, in a terminal
+  | { kind: "launchd"; label: string } // a login agent or other launchd job
+  | { kind: "unknown" };
+
+/** The tool call that started a service. */
+export interface ServiceCall {
+  tool: string; // Bash or Monitor
+  command: string; // the whole call, which can be a long script
+  excerpt?: string; // the part of it that started the service, such as "pnpm dev --port 4321"
+  description?: string; // what Claude said the call does
+  background: boolean; // run_in_background
+  detached: boolean; // nohup, setsid or a trailing &: it outlives the session on purpose
+  subagent: boolean; // a subagent made the call
+  at: number;
+}
+
 export interface Snapshot {
   now: number;
   sound: boolean;
@@ -271,4 +316,5 @@ export interface Snapshot {
   limits?: Limits;
   projects: Project[];
   sessions: Session[];
+  services: Service[];
 }

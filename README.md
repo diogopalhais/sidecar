@@ -19,6 +19,7 @@ A window beside your terminal that shows every Claude Code session on your Mac, 
 - **New sessions:** a new iTerm tab running `claude` in any project or recent folder.
 - **Each project's repo:** GitHub details, the PRs and CI that need you, and commits not pushed yet. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
 - **Today at a glance:** totals, your plan's usage limits, insights, scheduled tasks and background jobs.
+- **Services:** every dev server and other process that listens on a port, with who started it (a session and its agent, you in a terminal, or launchd) and how (the Bash call, in the background or detached). A service whose session has ended is marked, so leftovers are easy to find, and Stop ends a service with the processes it started.
 - **Your setup:** the CLAUDE.md, settings, MCP and memory files that shape each run, and your skills with 30 days of use. Each file opens in the editor you pick.
 
 Everything stays on your Mac. Sidecar asks GitHub for repo data through `gh`, and Claude Haiku for the Ok summaries through `claude`.
