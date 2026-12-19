@@ -2,8 +2,8 @@
 // started each one and how. A service whose session ended is a leftover: the
 // list says so, so you can find what still runs and why.
 
-import { Square } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Server, Square } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Service, ServiceStarter } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
 import { cn } from "@/lib/utils";
@@ -259,4 +259,65 @@ function How({ service: s }: { service: Service }) {
 
 function home(path: string) {
   return path.replace(/^\/Users\/[^/]+/, "~");
+}
+
+/** Services by the key of the live session that started them. */
+const BySession = createContext<Map<string, Service[]>>(new Map());
+
+export function SessionServicesProvider({ services, children }: { services: Service[]; children: ReactNode }) {
+  const map = useMemo(() => {
+    const m = new Map<string, Service[]>();
+    for (const s of services) {
+      const key = s.starter.kind === "agent" ? s.starter.sessionKey : undefined;
+      if (key) m.set(key, [...(m.get(key) ?? []), s]);
+    }
+    return m;
+  }, [services]);
+  return <BySession.Provider value={map}>{children}</BySession.Provider>;
+}
+
+/** The services a session started, on its card: each opens its first port in the browser. */
+export function SessionServices({ sessionKey }: { sessionKey: string }) {
+  const items = useContext(BySession).get(sessionKey);
+  if (!items?.length) return null;
+  return (
+    <ul aria-label="Services this session started" className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+      {items.map((s) => (
+        <li key={s.id} className="min-w-0">
+          <ServiceChip service={s} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ServiceChip({ service: s }: { service: Service }) {
+  const port = s.ports[0];
+  const url = `http://localhost:${port}`;
+  const others = s.ports.slice(1);
+  const title = [
+    `Open ${url}`,
+    others.length > 0 && `Also listens on ${others.map((p) => `:${p}`).join(", ")}`,
+    s.network && "Listens on every network interface",
+    `\n${s.command}`,
+    "Stop it from Services at the top.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={title}
+      className="pointer-events-auto relative inline-flex h-6 max-w-full min-w-0 items-baseline gap-1.5 pt-[3px] rounded-md border border-border bg-background/60 px-1.5 text-[12px] text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:bg-foreground/10"
+    >
+      <Server size={12} strokeWidth={2} aria-hidden className="shrink-0 self-center" />
+      <span className="min-w-0 truncate">{s.name}</span>
+      <span className="shrink-0 font-mono text-[11px] tabular-nums">
+        :{port}
+        {others.length > 0 && <span className="text-subtle-foreground"> +{others.length}</span>}
+      </span>
+    </a>
+  );
 }

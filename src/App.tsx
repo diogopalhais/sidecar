@@ -17,6 +17,7 @@ import { Files } from "./Files.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { REVEAL, reveal } from "./reveal.ts";
+import { SessionServices, SessionServicesProvider } from "./Services.tsx";
 import { ShortcutMessage, ShortcutsButton, ShortcutsHelp, useShortcuts } from "./Keyboard.tsx";
 import { NewSessionButton, NewSessionHeaderButton, NewSessionPanel } from "./NewSession.tsx";
 
@@ -83,6 +84,7 @@ export function App() {
         {/* Project groups share the width in columns of at least 20rem. Their order
             never changes; only the number of columns follows the width. */}
         <Family.Provider value={family}>
+          <SessionServicesProvider services={snapshot?.services ?? []}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-x-4">
             {snapshot?.projects
               .filter((project) => topLevel.some((s) => s.projectKey === project.key))
@@ -96,6 +98,7 @@ export function App() {
                 />
               ))}
           </div>
+          </SessionServicesProvider>
         </Family.Provider>
       </main>
       <ShortcutMessage message={keys.message} />
@@ -434,6 +437,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         </div>
 
         <Summary session={s} />
+        <SessionServices sessionKey={s.key} />
         {s.state === "waiting" && jumpable && <MenuChoices session={s} onError={fail} onJump={jump} />}
 
         {open && (
