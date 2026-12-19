@@ -1,5 +1,6 @@
-import { CornerDownLeft, MessageSquare, Shrink, Square } from "lucide-react";
+import { CloudUpload, CornerDownLeft, MessageSquare, Shrink, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { syncPrompt, toSync } from "../core/sync.ts";
 import type { Session } from "../core/types.ts";
 import { cn } from "@/lib/utils";
 
@@ -176,6 +177,41 @@ export function ReplyButton({ onClick }: { onClick: () => void }) {
     >
       <MessageSquare size={11} strokeWidth={2} aria-hidden />
       Reply
+    </button>
+  );
+}
+
+/**
+ * Asks an idle session to commit the files it changed and push its branch.
+ * Claude writes the message and follows the repo's rules, in the session where you can watch.
+ */
+export function SyncButton({ session: s, onError }: { session: Session; onError: (m: string) => void }) {
+  const [sending, setSending] = useState(false);
+  const { uncommitted, ahead, any } = toSync(s.files);
+  const prompt = syncPrompt(s.files ?? { edited: [] });
+  if (!any || !prompt) return null;
+  const n = uncommitted.length;
+  const what = [
+    n > 0 && `commit ${n} ${n === 1 ? "file" : "files"}`,
+    ahead > 0 ? `push ${ahead} ${ahead === 1 ? "commit" : "commits"}` : "push",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  return (
+    <button
+      type="button"
+      disabled={sending}
+      onClick={async () => {
+        setSending(true);
+        const error = await act(s.key, { action: "reply", text: prompt });
+        setSending(false);
+        if (error) onError(error);
+      }}
+      title={`Ask Claude to ${what}. It sends:\n\n${prompt}`}
+      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] text-subtle-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
+    >
+      <CloudUpload size={11} strokeWidth={2} aria-hidden />
+      {sending ? "Sending…" : n > 0 ? "Commit and push" : "Push"}
     </button>
   );
 }

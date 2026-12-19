@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { count, duration, fullTime, model, money, time, tokens } from "./format.ts";
 import { GlobalArea } from "./Global.tsx";
 import { ProjectRepo } from "./Repo.tsx";
-import { CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion } from "./Actions.tsx";
+import { CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion, SyncButton } from "./Actions.tsx";
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
@@ -422,6 +422,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           {summaryOf(s) ? <span className="flex-1" /> : <Detail session={s} />}
           {s.state === "working" && jumpable && <StopButton session={s} onError={fail} />}
           {idle && contextHigh(s) && <CompactButton session={s} onError={fail} />}
+          {idle && <SyncButton session={s} onError={fail} />}
           {idle && !s.suggestion && !replying && (
             <ReplyButton
               onClick={() => {
@@ -466,7 +467,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
 
             {s.reports && <Reports sessionKey={s.key} reports={s.reports} />}
 
-            <Files session={s} canAct={jumpable} onError={fail} />
+            <Files session={s} />
 
             {s.activity && <ActivityPanel sessionKey={s.key} activity={s.activity} live={s.state === "working"} waits={s.waits} now={now} />}
 
