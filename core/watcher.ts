@@ -92,6 +92,9 @@ export class Watcher {
   private summarizer = new Summarizer(() => void this.tick());
   private hooksSeen = false;
   private firstScan = true;
+  private scanned!: () => void;
+  /** Settles once the first scan of the sessions is done (the first snapshot can come earlier, from GitHub). */
+  readonly ready = new Promise<void>((resolve) => (this.scanned = resolve));
   sound = true;
   /** Called when a session starts waiting on you. */
   onAlert?: (session: Session) => void;
@@ -249,6 +252,7 @@ export class Watcher {
     this.busy = true;
     try {
       await this.scan();
+      if (this.firstScan) this.scanned();
       this.firstScan = false;
       const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
       await this.checkRepos(shown);
