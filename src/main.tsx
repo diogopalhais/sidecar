@@ -6,6 +6,9 @@ import "./index.css";
 
 setJellyfishFavicon();
 
+// For whoever opens the developer tools.
+console.info("Sidecar reads ~/.claude and nothing leaves this Mac. Every state, with sample sessions: /?demo");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

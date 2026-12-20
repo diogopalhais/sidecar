@@ -45,7 +45,9 @@ export function App() {
           {snapshot ? (
             <>
               {waiting > 0 && <span className="text-status-waiting-foreground">{waiting} waiting · </span>}
-              {count("working")} working · {count("idle")} idle
+              {waiting === 0 && count("working") === 0 && count("idle") > 0
+                ? `${count("idle")} idle · all quiet`
+                : `${count("working")} working · ${count("idle")} idle`}
               {count("background") > 0 && ` · ${count("background")} background`}
             </>
           ) : null}
@@ -76,8 +78,9 @@ export function App() {
       <main className="flex-1 px-2 pb-6">
         {snapshot && sessions.length === 0 && (
           <div className="px-2 py-16 text-center">
+            <Jellyfish size={40} still className="mx-auto mb-3 text-subtle-foreground" />
             <p className="font-medium">No Claude Code sessions running</p>
-            <p className="mt-1 text-subtle-foreground">Start claude in a terminal and it appears here.</p>
+            <p className="mt-1 text-subtle-foreground">Start claude in a terminal and it appears here. Quiet for now.</p>
           </div>
         )}
 

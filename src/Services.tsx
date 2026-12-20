@@ -21,7 +21,7 @@ export function Services({ items, now }: { items: Service[]; now: number }) {
   if (!items.length) {
     return (
       <p className="pl-1 text-[12px] text-subtle-foreground">
-        Dev servers and other processes that listen on a port show here, with the session or terminal that started them.
+        Nothing is listening on a port right now. Dev servers show here, with the session or terminal that started them.
       </p>
     );
   }

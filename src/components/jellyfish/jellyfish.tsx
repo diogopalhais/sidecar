@@ -57,7 +57,8 @@ function textColor(el: Element): Rgb {
 
 const STILL_AT = 900; // a frame where the bell is lit and the tentacles show
 
-export function Jellyfish({ size = 24, className }: { size?: number; className?: string }) {
+/** The animated logo. `still` draws one frame, as reduced motion does. */
+export function Jellyfish({ size = 24, still: fixed = false, className }: { size?: number; still?: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -72,15 +73,20 @@ export function Jellyfish({ size = 24, className }: { size?: number; className?:
 
     let color = textColor(canvas);
     const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    const recolor = () => requestAnimationFrame(() => (color = textColor(canvas)));
+    const recolor = () =>
+      requestAnimationFrame(() => {
+        color = textColor(canvas);
+        if (fixed) draw(ctx, size, cell, STILL_AT, color);
+      });
     scheme.addEventListener("change", recolor);
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
     let raf = 0;
     const loop = () => {
-      draw(ctx, size, cell, still.matches ? STILL_AT : performance.now() - start, color);
-      raf = still.matches ? 0 : requestAnimationFrame(loop);
+      const stop = fixed || still.matches;
+      draw(ctx, size, cell, stop ? STILL_AT : performance.now() - start, color);
+      raf = stop ? 0 : requestAnimationFrame(loop);
     };
     loop();
     const onMotion = () => {
@@ -93,7 +99,7 @@ export function Jellyfish({ size = 24, className }: { size?: number; className?:
       scheme.removeEventListener("change", recolor);
       still.removeEventListener("change", onMotion);
     };
-  }, [size]);
+  }, [size, fixed]);
 
   return (
     <canvas
