@@ -32,3 +32,8 @@ test("a long list is cut and counted", () => {
   assert.match(prompt, /- f29\.ts\n {3}- and 4 more/);
   assert.doesNotMatch(prompt, /f30\.ts/);
 });
+
+test("the push names the repos that hold the unpushed commits", () => {
+  const prompt = syncPrompt({ edited: [], ahead: 1, unpushedIn: ["~/projects/skills"] })!;
+  assert.match(prompt, /1\. Push the branch in ~\/projects\/skills to its remote \(1 commit is not pushed yet\)/);
+});

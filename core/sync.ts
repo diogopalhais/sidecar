@@ -29,8 +29,9 @@ export function syncPrompt(files: FileChanges): string | undefined {
       ].join("\n"),
     );
   }
+  const where = files.unpushedIn?.length ? ` in ${files.unpushedIn.join(" and ")}` : "";
   steps.push(
-    `Push the branch to its remote${ahead ? ` (${ahead} ${ahead === 1 ? "commit is" : "commits are"} not pushed yet)` : ""}. If it has no upstream, set one. If the push is rejected, pull with rebase first, and ask me if there are conflicts.`,
+    `Push the branch${where} to its remote${ahead ? ` (${ahead} ${ahead === 1 ? "commit is" : "commits are"} not pushed yet)` : ""}. If it has no upstream, set one. If the push is rejected, pull with rebase first, and ask me if there are conflicts.`,
   );
   return [
     "Sync your work in this session with the remote.",

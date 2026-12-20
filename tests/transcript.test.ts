@@ -91,3 +91,32 @@ test("skill usage counts Claude's runs, your slash commands and the replies a sk
   assert.deepEqual(f.days[day]["dp-taste"], [1, 1, 1, 120]);
   assert.deepEqual(f.projects["dp-taste"], ["site"]);
 });
+
+test("Bash calls are kept with the paths they name and when they ran", async () => {
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { TranscriptReader } = await import("../core/transcript.ts");
+  const dir = await mkdtemp(join(tmpdir(), "sidecar-"));
+  const path = join(dir, "t.jsonl");
+  const use = (id: string, command: string, at: string) => ({
+    type: "assistant",
+    cwd: "/work",
+    timestamp: at,
+    message: { content: [{ type: "tool_use", id, name: "Bash", input: { command } }] },
+  });
+  const result = (id: string, at: string) => ({ type: "user", timestamp: at, message: { content: [{ type: "tool_result", tool_use_id: id }] } });
+  const lines = [
+    use("b1", "cd /repo && sed -i '' s/a/b/ x.ts", "2026-12-20T10:00:00Z"),
+    result("b1", "2026-12-20T10:00:03Z"),
+    use("b2", "sleep 100", "2026-12-20T10:01:00Z"),
+    { type: "user", timestamp: "2026-12-20T10:02:00Z", message: { content: "never mind" } },
+  ];
+  await writeFile(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const r = new TranscriptReader(path);
+  await r.update();
+  assert.deepEqual(r.shell, [
+    { paths: ["/work", "/repo"], from: Date.parse("2026-12-20T10:00:00Z"), to: Date.parse("2026-12-20T10:00:03Z") },
+    { paths: ["/work"], from: Date.parse("2026-12-20T10:01:00Z"), to: Date.parse("2026-12-20T10:02:00Z") }, // closed by the next prompt
+  ]);
+});

@@ -8,14 +8,14 @@
 import { execFile } from "node:child_process";
 import { readdir, readFile, access } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { GitHub } from "./github.ts";
 import { HookStore } from "./hooks.ts";
 import { readPlan } from "./plan.ts";
 import { firstSentence, suggestion } from "./suggest.ts";
 import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
-import { gitState, repoRoot } from "./git.ts";
+import { fileChanges } from "./files.ts";
 import { localRepo, parseGithubRemote } from "./repo.ts";
 import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
@@ -25,7 +25,7 @@ import { ServiceScanner, type FoundService } from "./services.ts";
 import { exitChoice, keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
 import { ancestorIn, focus, forget, terminalOf } from "./terminal.ts";
 import { TranscriptReader } from "./transcript.ts";
-import type { FileChanges, Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
+import type { Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
 
 const run = promisify(execFile);
 const CLAUDE = join(homedir(), ".claude");
@@ -590,7 +590,7 @@ export class Watcher {
     s.outcome = state === "idle" ? firstSentence(r?.lastReply) : undefined;
     s.outcomeAt = r?.lastReplyAt;
     s.recap = r?.recap;
-    s.files = r && r.edited.size ? await fileChanges(s.cwd, r.edited) : undefined;
+    s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now) : undefined;
 
     // While a session waits, read its menu from the screen, so the window can offer the same choices.
     s.menu = state === "waiting" && canAct(s) ? await this.readMenu(terminal) : undefined;
@@ -708,29 +708,4 @@ async function githubRepo(cwd: string) {
 /** Sessions Sidecar can type into: live, in a terminal pane it can reach. */
 export function canAct(s: Session) {
   return s.state !== "ended" && s.kind !== "bg" && (s.terminal === "iTerm" || s.terminal === "Rex");
-}
-
-/** The session's edited files, each in its own repo (a session can edit files outside its folder). */
-async function fileChanges(cwd: string, edited: Set<string>): Promise<FileChanges> {
-  const home = homedir();
-  const own = await repoRoot(cwd);
-  const files = await Promise.all(
-    [...edited].map(async (raw) => {
-      const path = resolve(cwd, raw);
-      const root = await repoRoot(dirname(path));
-      const git = root ? await gitState(root) : undefined;
-      const label = !root
-        ? path.replace(home, "~")
-        : root === own
-          ? relative(root, path)
-          : `${basename(root)}/${relative(root, path)}`;
-      return { path, label, root, uncommitted: !!git?.uncommitted.has(path), outside: !root };
-    }),
-  );
-  let ahead: number | undefined;
-  for (const root of new Set(files.map((f) => f.root).filter((r): r is string => !!r))) {
-    const n = (await gitState(root))?.ahead;
-    if (n !== undefined) ahead = (ahead ?? 0) + n;
-  }
-  return { ahead, edited: files.map(({ root: _, ...f }) => f) };
 }

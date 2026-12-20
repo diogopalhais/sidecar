@@ -7,9 +7,11 @@ import { open, stat } from "node:fs/promises";
 import { Activity } from "./activity.ts";
 import { REPORT_TOOL, Reports } from "./reports.ts";
 import { describe } from "./describe.ts";
+import { shellPaths, type ShellRun } from "./shell.ts";
 import type { CurrentAction, Step, StepStatus, Waiting } from "./types.ts";
 
 const MAX_FIRST_READ = 4 * 1024 * 1024; // on first read, only the last 4 MB
+const MAX_SHELL_RUNS = 300;
 
 interface PendingTool {
   name: string;
@@ -39,6 +41,9 @@ export class TranscriptReader {
   recap?: { text: string; at: number };
   /** Files edited with the Edit and Write tools, from Claude Code's file history records. */
   edited = new Set<string>();
+  /** Bash calls, oldest first: what they named and when they ran. Changes made through Bash are found from these. */
+  shell: ShellRun[] = [];
+  private shellById = new Map<string, ShellRun>();
 
   constructor(readonly path: string) {}
 
@@ -73,6 +78,8 @@ export class TranscriptReader {
       this.activity = new Activity();
       this.reports = new Reports();
       this.edited.clear();
+      this.shell = [];
+      this.shellById.clear();
       this.recap = undefined;
     }
     if (info.size === this.offset) return false;
@@ -163,6 +170,13 @@ export class TranscriptReader {
         if (block?.type !== "tool_use") continue;
         const input = (block.input ?? {}) as Record<string, unknown>;
         this.pending.set(block.id, { name: block.name, input, since: time });
+        if (block.name === "Bash" && typeof input.command === "string") {
+          const cwd = typeof record.cwd === "string" ? record.cwd : undefined;
+          const run: ShellRun = { paths: shellPaths(input.command, cwd), from: time };
+          this.shell.push(run);
+          this.shellById.set(block.id, run);
+          if (this.shell.length > MAX_SHELL_RUNS) this.shell.shift();
+        }
         this.action = { tool: block.name, ...describe(block.name, input), since: time, done: false };
       }
     }
@@ -175,6 +189,11 @@ export class TranscriptReader {
       for (const block of message.content as any[]) {
         if (block?.type === "tool_result") {
           this.pending.delete(block.tool_use_id);
+          const run = this.shellById.get(block.tool_use_id);
+          if (run) {
+            run.to = time;
+            this.shellById.delete(block.tool_use_id);
+          }
           if (this.action && this.pending.size === 0) this.action = { ...this.action, done: true };
         } else if (block?.type === "text" && !record.isMeta) {
           this.prompt(block.text, time);
@@ -247,8 +266,9 @@ export class TranscriptReader {
     this.lastPrompt = clean.slice(0, 300);
     this.lastReply = undefined;
     this.pending.clear();
+    for (const run of this.shellById.values()) run.to ??= time; // interrupted: it never got a result
+    this.shellById.clear();
     this.action = undefined;
-    void time;
   }
 }
 

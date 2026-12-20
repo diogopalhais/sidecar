@@ -16,8 +16,8 @@ export function filesSummary(files: FileChanges) {
 }
 
 /**
- * Files the session edited with its Edit and Write tools, as a folder tree.
- * Files changed through Bash are not listed: Claude Code does not track them.
+ * Files the session changed, as a folder tree. Claude Code tracks only its Edit and
+ * Write tools, so a file changed through Bash is listed while it is uncommitted.
  */
 export function Files({ session: s }: { session: Session }) {
   const [open, setOpen] = useOpen(`sidecar.fold.files.${s.key}`, false);
@@ -40,7 +40,7 @@ export function Files({ session: s }: { session: Session }) {
           }))}
           strongLabel="uncommitted"
         />
-        <p className="mt-1.5 text-[11px] text-subtle-foreground">Edits made through shell commands are not listed.</p>
+        <p className="mt-1.5 text-[11px] text-subtle-foreground">Files changed by shell commands are listed until they are committed.</p>
       </ChainOfThoughtContent>
     </ChainOfThought>
   );

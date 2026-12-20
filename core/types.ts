@@ -161,11 +161,15 @@ export interface Session {
   terminalName?: string; // TERM_PROGRAM for other terminals
 }
 
-/** Files a session edited with its Edit and Write tools. Changes made through Bash are not listed. */
+/**
+ * Files a session changed: every file it edited with its Edit and Write tools, and the
+ * uncommitted files that changed while one of its Bash commands ran (see core/shell.ts).
+ */
 export interface FileChanges {
   /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
   edited: { path: string; label: string; uncommitted: boolean; outside: boolean }[]; // outside: in no git repo
-  ahead?: number; // commits not yet pushed, in the repos these files are in
+  ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
+  unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
 }
 
 /** A background job, from ~/.claude/jobs/<id>/state.json and timeline.jsonl. */

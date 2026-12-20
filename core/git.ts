@@ -15,6 +15,8 @@ export interface GitState {
   uncommitted: Set<string>;
   /** Commits on this branch not yet on its upstream; undefined without an upstream. */
   ahead?: number;
+  /** When each unpushed commit was made, in ms; read only when there are some. */
+  aheadTimes?: number[];
 }
 
 const cache = new Map<string, { at: number; state: Promise<GitState | undefined> }>();
@@ -46,7 +48,12 @@ async function read(cwd: string): Promise<GitState | undefined> {
     const opts = { cwd, timeout: 4000, maxBuffer: 4 * 1024 * 1024 };
     const root = (await run("git", ["rev-parse", "--show-toplevel"], opts)).stdout.trim();
     const { stdout } = await run("git", ["-c", "core.quotePath=false", "status", "--porcelain=v2", "--branch", "--untracked-files=all"], opts);
-    return parseStatus(stdout, root);
+    const state = parseStatus(stdout, root);
+    if (state.ahead) {
+      const log = await run("git", ["log", "--format=%ct", "@{upstream}..HEAD"], opts).catch(() => undefined);
+      state.aheadTimes = log?.stdout.split("\n").filter(Boolean).map((t) => Number(t) * 1000);
+    }
+    return state;
   } catch {
     return undefined; // not a git folder, or git is missing
   }
