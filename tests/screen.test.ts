@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { keysFor, parseMenu } from "../core/screen.ts";
+import { exitChoice, keysFor, parseMenu } from "../core/screen.ts";
 
 const screen = (name: string) => readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), "utf8");
 
@@ -61,4 +61,15 @@ test("a process finds its nearest ancestor among the given pids", async () => {
   const { ancestorIn } = await import("../core/terminal.ts");
   assert.equal(await ancestorIn(process.pid, new Set([process.ppid])), process.ppid);
   assert.equal(await ancestorIn(process.pid, new Set([999_999])), undefined);
+});
+
+test("/exit with background work running: Claude Code asks first, and Exit and stop tasks is first", () => {
+  const menu = parseMenu(screen("exit-background"))!;
+  assert.deepEqual(
+    menu.options.map((o) => o.label),
+    ["Exit and stop tasks", "Move to background and exit", "Stay"],
+  );
+  assert.equal(menu.selected, 0);
+  assert.equal(exitChoice(menu), 0);
+  assert.equal(exitChoice({ ...menu, options: [{ label: "Yes" }, { label: "No" }] }), undefined);
 });

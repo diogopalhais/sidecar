@@ -249,7 +249,7 @@ function sidecar(): Plugin {
         res.end();
       });
 
-      // Actions on a session: pick a menu option, reply, or stop the turn.
+      // Actions on a session: pick a menu option, reply, stop the turn, compact, or close the session.
       server.middlewares.use("/api/act", (req, res) => {
         if (!allowed(req)) {
           res.statusCode = 403;
@@ -264,6 +264,7 @@ function sidecar(): Plugin {
             if (body?.action === "reply" && typeof body.text === "string") return watcher.reply(key, body.text.slice(0, 20_000));
             if (body?.action === "stop") return watcher.interrupt(key);
             if (body?.action === "compact") return watcher.compact(key);
+            if (body?.action === "close") return watcher.close(key);
             throw new Error("Unknown action.");
           })
           .then(

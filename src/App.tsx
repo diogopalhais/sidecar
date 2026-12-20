@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { count, duration, fullTime, model, money, time, tokens } from "./format.ts";
 import { GlobalArea } from "./Global.tsx";
 import { ProjectRepo } from "./Repo.tsx";
-import { CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion, SyncButton } from "./Actions.tsx";
+import { CloseButton, CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion, SyncButton } from "./Actions.tsx";
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
@@ -419,8 +419,10 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           )}
         </div>
 
-        <div className="mt-1 flex min-w-0 items-center gap-2">
+        {/* An idle card can hold three actions: the ones that do not fit move to a second line, on the right. */}
+        <div className={cn("mt-1 flex min-w-0 items-center gap-2", idle && "flex-wrap justify-end gap-y-1")}>
           <StatusBadge
+            className={cn(idle && "mr-auto")}
             status={s.state}
             label={s.state === "unknown" ? s.registryStatus || undefined : undefined}
             since={since(s, now)}
@@ -437,6 +439,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
               }}
             />
           )}
+          {idle && <CloseButton session={s} onError={fail} />}
         </div>
 
         <Summary session={s} />

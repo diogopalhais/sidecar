@@ -22,7 +22,7 @@ import { SkillUsageScanner } from "./skill-usage.ts";
 import { editors, openInEditor } from "./editor.ts";
 import { readJobs } from "./jobs.ts";
 import { ServiceScanner, type FoundService } from "./services.ts";
-import { keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
+import { exitChoice, keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
 import { ancestorIn, focus, forget, terminalOf } from "./terminal.ts";
 import { TranscriptReader } from "./transcript.ts";
 import type { FileChanges, Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
@@ -50,6 +50,8 @@ interface Tracked {
   reader?: TranscriptReader;
   readerFor?: string; // the sessionId the reader belongs to
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function alive(pid: number) {
   try {
@@ -81,6 +83,8 @@ export class Watcher {
   private repoCheckedAt = new Map<string, number>(); // project key → when its git state was last read
   private projectOf = new Map<string, { key: string; name: string; repo?: string }>();
   private dismissed = new Set<string>();
+  /** Sessions closed from Sidecar: their cards go when they end, with no Dismiss. */
+  private closing = new Set<string>();
   private timer?: NodeJS.Timeout;
   private busy = false;
   private last = "";
@@ -178,6 +182,48 @@ export class Watcher {
     await typeText(terminal, "/compact", { paste: false });
     await new Promise((r) => setTimeout(r, 300)); // let the slash menu open
     await pressKeys(terminal, ["enter"]);
+  }
+
+  /**
+   * Closes an idle session when its work is done: runs /exit, which ends
+   * Claude Code and leaves the tab at its shell. With background work running,
+   * Claude Code asks first, and Sidecar picks "Exit and stop tasks". Then it
+   * stops the services the session started that still run: stopping a task
+   * does not always end a dev server's own children.
+   */
+  async close(key: string) {
+    const s = this.actionable(key);
+    if (s.state !== "idle") throw new Error("You can close a session only when it is idle.");
+    const services = this.found
+      .map((f) => this.service(f))
+      .filter((v) => v.starter.kind === "agent" && v.starter.sessionKey === key && v.stoppable)
+      .map((v) => v.id);
+    const terminal = await terminalOf(s.pid);
+    await typeText(terminal, "/exit", { paste: false });
+    await sleep(300); // let the slash menu open
+    await pressKeys(terminal, ["enter"]);
+    this.closing.add(key);
+
+    // Wait for the process to end, or for the menu Claude Code shows when background work runs.
+    for (let i = 0; i < 25 && alive(s.pid); i++) {
+      await sleep(200);
+      const menu = await this.readMenu(terminal);
+      if (!menu) continue;
+      const choice = exitChoice(menu);
+      if (choice === undefined) {
+        this.closing.delete(key);
+        throw new Error("Claude Code asked something before it exits. Answer it in the terminal.");
+      }
+      await pressKeys(terminal, keysFor(menu, choice));
+      break;
+    }
+    for (let i = 0; i < 25 && alive(s.pid); i++) await sleep(200);
+    if (alive(s.pid)) {
+      this.closing.delete(key);
+      throw new Error("The session did not exit. Look at its terminal.");
+    }
+    if (services.length) await this.stopServices(services);
+    void this.tick();
   }
 
   /** Presses Esc in a working session, which stops its turn. */
@@ -409,6 +455,12 @@ export class Watcher {
     const today = startOfToday();
     for (const [key, t] of this.tracked) {
       const s = t.session;
+      if (!seen.has(key) && s.state !== "ended" && this.closing.delete(key)) {
+        forget(s.pid);
+        this.dismissed.add(key);
+        this.tracked.delete(key);
+        continue;
+      }
       if (!seen.has(key) && s.state !== "ended") {
         forget(s.pid);
         s.state = "ended";
@@ -600,6 +652,7 @@ export class Watcher {
       case "busy":
         return "working";
       case "idle":
+      case "shell": // idle at the prompt, with a background shell still running
         return "idle";
       default:
         return "unknown";

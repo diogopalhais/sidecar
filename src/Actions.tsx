@@ -1,8 +1,9 @@
-import { CloudUpload, CornerDownLeft, MessageSquare, Shrink, Square } from "lucide-react";
+import { CloudUpload, CornerDownLeft, LogOut, MessageSquare, Shrink, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { syncPrompt, toSync } from "../core/sync.ts";
 import type { Session } from "../core/types.ts";
 import { cn } from "@/lib/utils";
+import { useSessionServices } from "./Services.tsx";
 
 const demo = new URLSearchParams(location.search).has("demo");
 
@@ -103,6 +104,64 @@ export function StopButton({ session: s, onError }: { session: Session; onError:
     >
       <Square size={10} strokeWidth={2.5} aria-hidden />
       {armed ? "Confirm stop" : "Stop"}
+    </button>
+  );
+}
+
+/**
+ * Ends an idle session when its work is done: runs /exit, stops its background
+ * tasks and the services it started, and the card goes once the session ends.
+ * Two clicks, like Stop. The tooltip names what it stops and what stays: files
+ * not committed or pushed.
+ */
+export function CloseButton({ session: s, onError }: { session: Session; onError: (m: string) => void }) {
+  const [state, setState] = useState<"idle" | "armed" | "closing">("idle");
+  const services = useSessionServices(s.key);
+  useEffect(() => {
+    if (state !== "armed") return;
+    const t = setTimeout(() => setState("idle"), 3000);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  async function click() {
+    if (state === "closing") return;
+    if (state === "idle") return setState("armed");
+    setState("closing");
+    const error = await act(s.key, { action: "close" });
+    if (error) {
+      setState("idle");
+      onError(error);
+    }
+  }
+
+  const { uncommitted, ahead } = toSync(s.files);
+  const stops = services.map((v) => `${v.name}${v.ports[0] ? ` :${v.ports[0]}` : ""}`);
+  const stays = [
+    uncommitted.length > 0 && `${uncommitted.length} uncommitted ${uncommitted.length === 1 ? "file" : "files"}`,
+    ahead > 0 && `${ahead} unpushed ${ahead === 1 ? "commit" : "commits"}`,
+  ].filter(Boolean);
+  const title = [
+    "Close this session: run /exit, which also stops its background tasks. The tab stays open at its shell, and claude --resume opens the conversation again.",
+    stops.length > 0 && `Stops the ${stops.length === 1 ? "service" : "services"} it started: ${stops.join(", ")}.`,
+    stays.length > 0 && `Stays as it is: ${stays.join("; ")}.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return (
+    <button
+      type="button"
+      onClick={click}
+      data-armed={state === "armed"}
+      aria-label={state === "armed" ? `Confirm: close ${s.title}` : `Close ${s.title}`}
+      title={title}
+      className={cn(
+        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        state === "armed" ? "bg-destructive/10 text-destructive" : "text-subtle-foreground hover:bg-foreground/5 hover:text-foreground",
+      )}
+    >
+      <LogOut size={11} strokeWidth={2} aria-hidden />
+      {state === "armed" ? "Confirm close" : state === "closing" ? "Closing…" : "Close"}
     </button>
   );
 }

@@ -276,10 +276,15 @@ export function SessionServicesProvider({ services, children }: { services: Serv
   return <BySession.Provider value={map}>{children}</BySession.Provider>;
 }
 
+/** The services a live session started. */
+export function useSessionServices(sessionKey: string): Service[] {
+  return useContext(BySession).get(sessionKey) ?? [];
+}
+
 /** The services a session started, on its card: each opens its first port in the browser. */
 export function SessionServices({ sessionKey }: { sessionKey: string }) {
-  const items = useContext(BySession).get(sessionKey);
-  if (!items?.length) return null;
+  const items = useSessionServices(sessionKey);
+  if (!items.length) return null;
   return (
     <ul aria-label="Services this session started" className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
       {items.map((s) => (

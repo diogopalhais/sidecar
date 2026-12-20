@@ -142,6 +142,15 @@ export async function typeText(terminal: Terminal, text: string, { paste = true 
   throw new Error("This session does not run in iTerm or Rex.");
 }
 
+/**
+ * In the menu /exit opens while background work runs, the option that exits
+ * and stops that work: a closed session leaves nothing running.
+ */
+export function exitChoice(menu: Menu): number | undefined {
+  const i = menu.options.findIndex((o) => /^exit and stop/i.test(o.label));
+  return i < 0 ? undefined : i;
+}
+
 /** The keys that move the cursor from the selected option to `index`, then pick it. */
 export function keysFor(menu: Menu, index: number): Key[] {
   const steps = index - menu.selected;
