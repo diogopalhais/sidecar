@@ -1,5 +1,5 @@
 import { Bot, ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, Server, ShieldOff, Volume2, VolumeOff, X, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Project, PullRequest, PullRequests, Service, Session, SessionState } from "../core/types.ts";
 import { Creature, poseOf } from "@/components/creature/creature";
 import { Ward, setWardFavicon, type WardMood } from "@/components/ward/ward";
@@ -70,17 +70,20 @@ export function App() {
         </h1>
         <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
           <DevMarker />
+          {/* While sessions wait, a narrow header gives the room to their creatures; the
+              sentence stays for screen readers. */}
           <p
             aria-live="polite"
             title={headline}
             className={cn(
               "shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums",
-              waiting > 0 ? "text-status-waiting-foreground" : "text-muted-foreground",
+              waiting > 0 ? "text-status-waiting-foreground @max-[40rem]:sr-only" : "text-muted-foreground",
             )}
           >
             <span className="@[40rem]:hidden">{short}</span>
             <span className="hidden @[40rem]:inline">{headline}</span>
           </p>
+          <NeedsYou sessions={sessions} now={now} />
         </div>
         <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-3">
           <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
@@ -90,7 +93,6 @@ export function App() {
       </div>
       {starting && <NewSessionPanel now={now} onDone={() => setStarting(false)} />}
       {keys.help && <ShortcutsHelp />}
-      <NeedsYou sessions={sessions} now={now} />
       </header>
 
       {snapshot && !snapshot.hooks && !demo && sessions.length > 0 && (
@@ -320,7 +322,7 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
   const tabs: ProjectTab[] = ["agents", ...(hasRepoTab(project) ? (["repo"] as const) : []), ...(mine.length ? (["services"] as const) : [])];
   const tab = tabs.includes(stored) ? stored : "agents";
 
-  // A "Needs you" chip asks for a session: open this project on its Agents tab if it holds it.
+  // A waiting creature in the header asks for a session: open this project on its Agents tab if it holds it.
   useEffect(() => {
     const reveal = (e: Event) => {
       if (all.some((s) => s.key === (e as CustomEvent<string>).detail)) {
@@ -500,29 +502,110 @@ function QuietSessions(props: { open: boolean; onOpenChange: (open: boolean) => 
 }
 
 /** One chip per session that waits on you, so none is missed below the fold or in another column. */
+/**
+ * The sessions that wait on you, as their waving creatures in the header's top
+ * row: one button each, so the header never grows. As many as fit show, oldest
+ * first; the rest fold into "+N". Hovering or focusing a creature shows what
+ * the session asks and for how long; clicking it opens its card.
+ */
 function NeedsYou({ sessions, now }: { sessions: Session[]; now: number }) {
   const waiting = sessions.filter((s) => s.state === "waiting").sort((a, b) => a.stateSince - b.stateSince);
-  if (!waiting.length) return null;
+  const ref = useRef<HTMLElement>(null);
+  const [room, setRoom] = useState(Infinity);
+  const any = waiting.length > 0;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setRoom(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [any]);
+  if (!any) return null;
+  // Each creature takes 24 px and 2 px of gap; "+N" takes 32 px.
+  const fits = waiting.length * 26 <= room ? waiting.length : Math.max(0, Math.floor((room - 32) / 26));
+  const shown = waiting.slice(0, fits);
+  const hidden = waiting.slice(fits);
   return (
-    <nav aria-label="Sessions waiting on you" className="-mt-1 flex flex-wrap gap-1.5 px-4 pb-2.5">
-      {waiting.map((s) => {
-        const kind = s.waiting ? WAIT_LABEL[s.waiting.kind] : "waiting";
-        return (
+    <nav ref={ref} aria-label="Sessions waiting on you" className="relative flex h-6 min-w-0 flex-1 items-center gap-0.5">
+      {shown.map((s) => (
+        <Hover key={s.key} card={<WaitingInfo session={s} now={now} />}>
           <button
-            key={s.key}
             type="button"
             onClick={() => reveal(s.key)}
-            title={`${s.title}\n${kind}: ${s.waiting?.text ?? ""}`}
-            aria-label={`${s.title}: ${kind}, waiting ${duration(now - s.stateSince)}`}
-            className="inline-flex h-7 max-w-[min(100%,13rem)] min-w-0 items-center gap-1.5 rounded-md border border-status-waiting/40 bg-status-waiting-surface pr-2 pl-1.5 text-[12px] transition-[background-color] hover:bg-status-waiting/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+            aria-label={`${s.title}: ${s.waiting ? WAIT_LABEL[s.waiting.kind] : "waiting"}, waiting ${duration(now - s.stateSince)}. Show its card`}
+            className="grid size-6 shrink-0 place-items-center rounded-md transition-[background-color] hover:bg-status-waiting/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
           >
             <Creature hash={s.key} pose="waiting" size={14} />
-            <span className="min-w-0 truncate text-foreground">{s.title}</span>
-            <span className="shrink-0 font-mono text-[11px] text-status-waiting-foreground tabular-nums">{duration(now - s.stateSince)}</span>
           </button>
-        );
-      })}
+        </Hover>
+      ))}
+      {hidden.length > 0 && (
+        <Hover
+          card={
+            <ul className="flex flex-col">
+              {hidden.map((s) => (
+                <li key={s.key}>
+                  <button
+                    type="button"
+                    onClick={() => reveal(s.key)}
+                    className="flex w-full min-w-0 items-center gap-2 rounded-sm px-1.5 py-1 text-left hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <Creature hash={s.key} pose="waiting" size={14} still />
+                    <span className="min-w-0 flex-1 truncate text-foreground">{s.title}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-status-waiting-foreground tabular-nums">
+                      {duration(now - s.stateSince)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          <button
+            type="button"
+            aria-label={`${hidden.length} more ${hidden.length === 1 ? "session waits" : "sessions wait"} on you`}
+            className="h-6 shrink-0 rounded-md px-1.5 font-mono text-[11px] text-status-waiting-foreground tabular-nums transition-[background-color] hover:bg-status-waiting/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+          >
+            +{hidden.length}
+          </button>
+        </Hover>
+      )}
     </nav>
+  );
+}
+
+/** What a waiting session asks, for its creature's hover card. */
+function WaitingInfo({ session: s, now }: { session: Session; now: number }) {
+  return (
+    <div aria-hidden className="flex flex-col gap-1 px-1.5 py-1">
+      <div className="flex items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground">{s.title}</span>
+        <span className="shrink-0 font-mono text-[11px] text-status-waiting-foreground tabular-nums">{duration(now - s.stateSince)}</span>
+      </div>
+      <p className="line-clamp-3 text-muted-foreground">
+        <span className="mr-1.5 font-mono text-[11px] text-status-waiting-foreground">{s.waiting ? WAIT_LABEL[s.waiting.kind] : "waiting"}</span>
+        {s.waiting?.text}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A card that shows while the pointer is over its trigger or focus is inside
+ * it. It opens below the row of creatures, from the row's left edge, so it
+ * stays inside a narrow window. The gap above the card is padding, not margin,
+ * so the pointer can move into the card without it closing.
+ */
+function Hover({ card, children }: { card: ReactNode; children: ReactNode }) {
+  return (
+    <div className="group/hover shrink-0">
+      {children}
+      <div className="invisible absolute top-full left-0 z-50 pt-1.5 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/hover:visible group-focus-within/hover:opacity-100 group-hover/hover:visible group-hover/hover:opacity-100 motion-reduce:transition-none">
+        <div className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card p-1 text-[12px] shadow-lg">{card}</div>
+      </div>
+    </div>
   );
 }
 
@@ -546,7 +629,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
   const [open, setOpen] = useOpen(`ward.card.${s.key}`, true);
   const bodyId = `s-body-${s.key}`;
 
-  // A "Needs you" chip for this session, or for one started inside it, unfolds the card.
+  // A waiting creature in the header for this session, or for one started inside it, unfolds the card.
   useEffect(() => {
     const onReveal = (e: Event) => {
       if (withChildren(s, family).some((c) => c.key === (e as CustomEvent<string>).detail)) setOpen(true);

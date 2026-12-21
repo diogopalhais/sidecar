@@ -1,4 +1,4 @@
-// Shows a session's card from anywhere in the window: the "Needs you" strip, the Services list.
+// Shows a session's card from anywhere in the window: the waiting creatures in the header, the Services list.
 
 /** Asks the page to show a session's card: its project opens, then the card scrolls into view. */
 export const REVEAL = "ward:reveal";

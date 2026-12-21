@@ -37,7 +37,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 
 ### What needs you
 
-- A session that waits on you turns orange where it is, plays a sound and joins the **Needs you** strip at the top. The logo’s eye glows orange while anything waits, and closes when all is quiet.
+- A session that waits on you turns orange where it is, plays a sound and its creature waves at the top of the window: hover it to see what it asks, click it to open its card. The logo’s eye glows orange while anything waits, and closes when all is quiet.
 
 ### Act from the window
 
