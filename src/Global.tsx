@@ -57,8 +57,11 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
           onClick={() => toggle("skills")}
         />
       </div>
+      {/* Rows reach 6px past the text on each side for their hover background, so the
+          panel pads 6px on each side to hold them, and never scrolls sideways: text that
+          does not fit ends in an ellipsis. */}
       {open !== "none" && (
-        <div id="global-part" className="mt-1.5 max-h-[min(60vh,36rem)] overflow-y-auto overscroll-contain pb-1">
+        <div id="global-part" className="-mx-1.5 mt-1.5 max-h-[min(60vh,36rem)] overflow-x-hidden overflow-y-auto overscroll-contain px-1.5 pb-1">
           {open === "insights" && <Insights items={insights} />}
           {open === "scheduled" && <Scheduled items={crons} now={now} />}
           {open === "services" && <Services items={snapshot.services} now={now} />}

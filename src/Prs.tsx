@@ -1,11 +1,9 @@
 import { Check, CircleDashed, LoaderCircle, X, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 import type { LocalRepo, Project, PullRequest, PullRequests, RepoInfo } from "../core/types.ts";
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration } from "./format.ts";
-import { useOpen } from "./Progress.tsx";
 
 /** Asks the server for fresh PRs when you come back to the window. */
 export function usePrRefresh(demo: boolean) {
@@ -21,61 +19,44 @@ export function usePrRefresh(demo: boolean) {
   }, [demo]);
 }
 
-/** A project's PRs and CI: the default branch's checks, then the PRs that are yours or wait on your review. */
-export function ProjectPrs({ project, prs, now }: { project: Project; prs: PullRequests; now: number }) {
-  const [open, setOpen] = useOpen(`sidecar.prs.${project.key}`, false);
-  if (!project.repo) return null;
-  const items = prs.items.filter((p) => p.repo === project.repo);
-  const branch = prs.branches[project.repo];
-  const needYou = items.filter((p) => p.needsYou);
-  const rest = items.filter((p) => !p.needsYou);
-  if (!prs.checkedAt && !items.length) return null; // first check still running
+/** What the Repo tab's label needs: the default branch's checks and the PRs, and how many wait on you. */
+export function prStats(project: Project, prs: PullRequests) {
+  const items = project.repo ? prs.items.filter((p) => p.repo === project.repo) : [];
+  return {
+    items,
+    needYou: items.filter((p) => p.needsYou),
+    branch: project.repo ? prs.branches[project.repo] : undefined,
+  };
+}
 
+/** A project's repo on GitHub: its details, the default branch's checks, then the PRs that are yours or wait on your review. */
+export function RepoPanel({ project, prs, now }: { project: Project; prs: PullRequests; now: number }) {
+  if (!project.repo) return null;
+  const { items, needYou, branch } = prStats(project, prs);
+  const rest = items.filter((p) => !p.needsYou);
   return (
-    <ChainOfThought open={open} onOpenChange={setOpen} className="mb-1.5 px-2">
-      <ChainOfThoughtHeader className="w-full">
-        {branch && (
-          <span
-            title={`${branch.name}: ${CHECKS[branch.checks].label.toLowerCase()}`}
-            className="inline-flex min-w-0 shrink items-center gap-1 font-mono text-[11px]"
-          >
-            <ChecksIcon checks={branch.checks} size={12} />
-            <span className="truncate">{branch.name}</span>
-            <span aria-hidden className="text-subtle-foreground">
-              ·
-            </span>
-          </span>
-        )}
-        <span className="min-w-0 truncate font-mono text-[11px] text-subtle-foreground tabular-nums">
-          {items.length === 1 ? "1 PR" : `${items.length} PRs`}
-          {needYou.length > 0 && (
-            <span className="text-status-waiting-foreground">
-              {" "}
-              · {needYou.length} {needYou.length === 1 ? "needs" : "need"} you
-            </span>
-          )}
-          {project.local?.ahead ? <span> · {project.local.ahead} not pushed</span> : null}
-        </span>
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent list={false}>
-        <div className="flex flex-col gap-3 pb-1 pl-1">
-          <RepoDetails repo={project.repo} info={prs.repos?.[project.repo]} local={project.local} now={now} />
-          {prs.error && <p className="text-[12px] text-destructive">GitHub: {prs.error}</p>}
-          {!items.length && !prs.error && (
-            <p className="text-[12px] text-subtle-foreground">No open PRs from you or waiting on your review.</p>
-          )}
-          {needYou.length > 0 && <PrList title="Need you" items={needYou} />}
-          {rest.length > 0 && <PrList title={needYou.length ? "Other open PRs" : "Open PRs"} items={rest} />}
-          {prs.checkedAt && (
-            <p className="font-mono text-[11px] text-subtle-foreground tabular-nums">Checked {duration(now - prs.checkedAt)} ago</p>
-          )}
-        </div>
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+    <div className="flex flex-col gap-3 px-2 pb-1">
+      <RepoDetails repo={project.repo} info={prs.repos?.[project.repo]} local={project.local} now={now} />
+      {branch && (
+        <p className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-subtle-foreground">
+          <ChecksIcon checks={branch.checks} size={12} />
+          <span className="truncate text-foreground">{branch.name}</span>
+          <span className="shrink-0">{CHECKS[branch.checks].label.toLowerCase()}</span>
+        </p>
+      )}
+      {prs.error && <p className="text-[12px] text-destructive">GitHub: {prs.error}</p>}
+      {!prs.checkedAt && !items.length && !prs.error && <p className="text-[12px] text-subtle-foreground">Checking GitHub…</p>}
+      {prs.checkedAt && !items.length && !prs.error && (
+        <p className="text-[12px] text-subtle-foreground">No open PRs from you or waiting on your review.</p>
+      )}
+      {needYou.length > 0 && <PrList title="Need you" items={needYou} />}
+      {rest.length > 0 && <PrList title={needYou.length ? "Other open PRs" : "Open PRs"} items={rest} />}
+      {prs.checkedAt && <p className="font-mono text-[11px] text-subtle-foreground tabular-nums">Checked {duration(now - prs.checkedAt)} ago</p>}
+    </div>
   );
 }
 
-/** The repo's own details, at the top of the PRs fold. */
+/** The repo's own details, at the top of the Repo tab. */
 export function RepoDetails({ repo, info, local, now }: { repo: string; info?: RepoInfo; local?: LocalRepo; now: number }) {
   const facts = [
     info && `${info.stars} ${info.stars === 1 ? "star" : "stars"}`,

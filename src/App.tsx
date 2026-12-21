@@ -1,6 +1,6 @@
-import { ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, ShieldOff, Volume2, VolumeOff, X, type LucideIcon } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, Server, ShieldOff, Volume2, VolumeOff, X, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import type { Project, PullRequest, PullRequests, Session, SessionState } from "../core/types.ts";
+import type { Project, PullRequest, PullRequests, Service, Session, SessionState } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
 import { Jellyfish } from "@/components/jellyfish/jellyfish";
 import { LinkBadge } from "@/components/link-badge/link-badge";
@@ -9,7 +9,10 @@ import { ToolCallChip } from "@/components/tool-call-chip/tool-call-chip";
 import { cn } from "@/lib/utils";
 import { count, duration, fullTime, model, money, time, tokens } from "./format.ts";
 import { GlobalArea } from "./Global.tsx";
-import { ProjectRepo } from "./Repo.tsx";
+import { hasRepoTab, ProjectRepo } from "./Repo.tsx";
+import { ChecksIcon, prStats } from "./Prs.tsx";
+import { useStored } from "./useStored.ts";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/tabs/tabs";
 import { CloseButton, CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion, SyncButton } from "./Actions.tsx";
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
@@ -18,7 +21,7 @@ import { Changes } from "./Changes.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { REVEAL, reveal } from "./reveal.ts";
-import { SessionServices, SessionServicesProvider } from "./Services.tsx";
+import { Services, SessionServices, SessionServicesProvider } from "./Services.tsx";
 import { ShortcutMessage, ShortcutsButton, ShortcutsHelp, useShortcuts } from "./Keyboard.tsx";
 import { NewSessionButton, NewSessionHeaderButton, NewSessionPanel } from "./NewSession.tsx";
 
@@ -98,6 +101,7 @@ export function App() {
                   project={project}
                   rows={topLevel.filter((s) => s.projectKey === project.key)}
                   prs={snapshot.prs}
+                  services={snapshot.services}
                   now={now}
                 />
               ))}
@@ -154,32 +158,78 @@ function withChildren(s: Session, family: Map<string, Session[]>): Session[] {
   return [s, ...(family.get(s.key) ?? []).flatMap((c) => withChildren(c, family))];
 }
 
-/** A project's sessions and PRs under a header that folds them away. Folded, the header still counts what waits on you. */
-function ProjectSection({ project, rows, prs, now }: { project: Project; rows: Session[]; prs: PullRequests; now: number }) {
+const PROJECT_TABS = ["agents", "repo", "services"] as const;
+type ProjectTab = (typeof PROJECT_TABS)[number];
+
+/** The services that belong to a project: started by one of its sessions, or running in its folder. */
+function projectServices(project: Project, sessions: Session[], services: Service[]) {
+  const keys = new Set(sessions.map((s) => s.key));
+  return services.filter(
+    (sv) =>
+      (sv.starter.kind === "agent" && sv.starter.sessionKey && keys.has(sv.starter.sessionKey)) ||
+      (sv.cwd && (sv.cwd === project.key || sv.cwd.startsWith(`${project.key}/`))),
+  );
+}
+
+/**
+ * A project under a header that folds it away. Unfolded, tabs split it: Agents
+ * (its sessions, first because they are what you act on), Repo (GitHub, CI and
+ * PRs) and Services (what its sessions left listening on a port). Folded, the
+ * header still counts what waits on you. Each tab's count turns amber when it
+ * holds something that waits on you, so a hidden tab never hides it.
+ */
+function ProjectSection(props: { project: Project; rows: Session[]; prs: PullRequests; services: Service[]; now: number }) {
+  const { project, rows, prs, services, now } = props;
   const [open, setOpen] = useOpen(`sidecar.project.${project.key}`, true);
+  const [stored, setTab] = useStored<ProjectTab>(`sidecar.project.tab.${project.key}`, "agents", PROJECT_TABS);
   const family = useContext(Family);
   const all = rows.flatMap((s) => withChildren(s, family));
   const waiting = all.filter((s) => s.state === "waiting").length;
   const working = all.filter((s) => s.state === "working").length;
-  const prsNeedYou = prs.items.filter((p) => p.repo === project.repo && p.needsYou).length;
+  const pr = prStats(project, prs);
+  const prsNeedYou = pr.needYou.length;
+  const mine = projectServices(project, all, services);
+  const leftover = mine.filter((sv) => sv.stoppable && sv.starter.kind === "agent" && !sv.starter.alive).length;
   const bodyId = `p-body-${project.key}`;
   const isQuiet = (s: Session) => s.state === "idle" && now - s.stateSince > QUIET_AFTER && withChildren(s, family).length === 1;
   const active = rows.filter((s) => !isQuiet(s));
   const quiet = rows.filter(isQuiet);
   const [quietOpen, setQuietOpen] = useOpen(`sidecar.fold.quiet.${project.key}`, false);
 
-  // A "Needs you" chip asks for a session: open this project if it holds it.
+  const tabs: ProjectTab[] = ["agents", ...(hasRepoTab(project) ? (["repo"] as const) : []), ...(mine.length ? (["services"] as const) : [])];
+  const tab = tabs.includes(stored) ? stored : "agents";
+
+  // A "Needs you" chip asks for a session: open this project on its Agents tab if it holds it.
   useEffect(() => {
     const reveal = (e: Event) => {
-      if (all.some((s) => s.key === (e as CustomEvent<string>).detail)) setOpen(true);
+      if (all.some((s) => s.key === (e as CustomEvent<string>).detail)) {
+        setOpen(true);
+        setTab("agents");
+      }
     };
     addEventListener(REVEAL, reveal);
     return () => removeEventListener(REVEAL, reveal);
   });
 
+  const local = project.local;
+  const repoTitle = [
+    pr.branch && `${pr.branch.name}: ${pr.branch.checks === "none" ? "no checks" : `checks ${pr.branch.checks}`}`,
+    project.repo && `${pr.items.length} open ${pr.items.length === 1 ? "PR" : "PRs"}`,
+    prsNeedYou > 0 && `${prsNeedYou} ${prsNeedYou === 1 ? "needs" : "need"} you`,
+    local?.ahead && `${local.ahead} not pushed`,
+    !project.repo && local && !local.holdsRepos && (local.remote ? "origin is not on GitHub" : local.git ? "not on GitHub" : "not a git repo"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <section aria-labelledby={`p-${project.key}`} className="mt-4 min-w-0">
-      <h2 id={`p-${project.key}`} className="flex min-w-0 items-center gap-1 px-1 pb-1.5">
+    // One surface per project, so its header, tabs and cards read as one group.
+    // Cards inside are rounded-lg (10px); 6px of padding makes the outer corner 16px.
+    <section
+      aria-labelledby={`p-${project.key}`}
+      className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-1.5 dark:bg-foreground/[0.025]"
+    >
+      <h2 id={`p-${project.key}`} className={cn("flex min-w-0 items-center gap-1 px-0.5 pt-0.5", open && "pb-1.5")}>
         <button
           type="button"
           aria-expanded={open}
@@ -194,14 +244,15 @@ function ProjectSection({ project, rows, prs, now }: { project: Project; rows: S
             aria-hidden
             className={cn("shrink-0 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
           />
-          <span className="truncate">{project.name}</span>
-          <span className="shrink-0 text-subtle-foreground tabular-nums">{rows.length}</span>
+          <span className="truncate font-medium text-foreground">{project.name}</span>
+          <span className="shrink-0 text-subtle-foreground tabular-nums">{all.length}</span>
           {!open && (waiting > 0 || working > 0 || prsNeedYou > 0) && (
             <span className="min-w-0 truncate tabular-nums">
-              {waiting > 0 && <span className="text-status-waiting-foreground">· {waiting} waiting </span>}
-              {working > 0 && <span className="text-subtle-foreground">· {working} working </span>}
+              {waiting > 0 && <span className="text-status-waiting-foreground"> · {waiting} waiting</span>}
+              {working > 0 && <span className="text-subtle-foreground"> · {working} working</span>}
               {prsNeedYou > 0 && (
                 <span className="text-status-waiting-foreground">
+                  {" "}
                   · {prsNeedYou} {prsNeedYou === 1 ? "PR needs" : "PRs need"} you
                 </span>
               )}
@@ -211,23 +262,66 @@ function ProjectSection({ project, rows, prs, now }: { project: Project; rows: S
         <NewSessionButton cwd={project.key} name={project.name} />
       </h2>
       {open && (
-        <div id={bodyId}>
-          <ProjectRepo project={project} prs={prs} now={now} sessions={all} />
-          <ul className="flex flex-col gap-1">
-            {active.map((s) => (
-              <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
-            ))}
-          </ul>
-          {quiet.length > 0 && (
-            <QuietSessions open={quietOpen} onOpenChange={setQuietOpen} sessions={quiet}>
-              <ul className="flex flex-col gap-1">
-                {quiet.map((s) => (
-                  <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
-                ))}
-              </ul>
-            </QuietSessions>
+        <Tabs id={bodyId} value={tab} onValueChange={(v) => setTab(v as ProjectTab)}>
+          {tabs.length > 1 && (
+            <TabList aria-label={`${project.name}`} className="mx-1 mb-2">
+              <Tab
+                value="agents"
+                icon={<Bot size={13} strokeWidth={2} aria-hidden />}
+                label="Agents"
+                count={all.length}
+                warn={waiting > 0}
+                title={[`${all.length} ${all.length === 1 ? "session" : "sessions"}`, waiting > 0 && `${waiting} waiting on you`, working > 0 && `${working} working`].filter(Boolean).join(" · ")}
+              />
+              {tabs.includes("repo") && (
+                <Tab
+                  value="repo"
+                  icon={pr.branch ? <ChecksIcon checks={pr.branch.checks} size={13} /> : <GitBranch size={13} strokeWidth={2} aria-hidden />}
+                  label="Repo"
+                  count={project.repo ? pr.items.length : undefined}
+                  warn={prsNeedYou > 0}
+                  title={repoTitle}
+                />
+              )}
+              {tabs.includes("services") && (
+                <Tab
+                  value="services"
+                  icon={<Server size={13} strokeWidth={2} aria-hidden />}
+                  label="Services"
+                  count={mine.length}
+                  warn={leftover > 0}
+                  title={`${mine.length} listening on a port${leftover ? `, ${leftover} outlived ${leftover === 1 ? "its session" : "their sessions"}` : ""}`}
+                />
+              )}
+            </TabList>
           )}
-        </div>
+          <TabPanel value="agents">
+            <ul className="flex flex-col gap-1">
+              {active.map((s) => (
+                <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
+              ))}
+            </ul>
+            {quiet.length > 0 && (
+              <QuietSessions open={quietOpen} onOpenChange={setQuietOpen} sessions={quiet}>
+                <ul className="flex flex-col gap-1">
+                  {quiet.map((s) => (
+                    <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
+                  ))}
+                </ul>
+              </QuietSessions>
+            )}
+          </TabPanel>
+          {tabs.includes("repo") && (
+            <TabPanel value="repo">
+              <ProjectRepo project={project} prs={prs} now={now} sessions={all} />
+            </TabPanel>
+          )}
+          {tabs.includes("services") && (
+            <TabPanel value="services" className="px-1">
+              <Services items={mine} now={now} />
+            </TabPanel>
+          )}
+        </Tabs>
       )}
     </section>
   );

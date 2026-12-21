@@ -1,5 +1,5 @@
-// A project's repo line. On GitHub: the PRs and CI fold, with the repo's own
-// details at the top. Not on GitHub: a helper that asks the usual questions
+// A project's Repo tab. On GitHub: the repo's details, CI and PRs. Not on
+// GitHub: a helper that asks the usual questions
 // (owner, name, private or public, description, licence), shows the prompt,
 // and sends it to an idle session of the project, so Claude does the work there.
 
@@ -7,19 +7,22 @@ import { Check, Copy, Send } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { publishPrompt, repoName, type PublishChoice } from "../core/publish.ts";
 import type { LocalRepo, Project, PullRequests, Session } from "../core/types.ts";
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
 import { cn } from "@/lib/utils";
 import { act } from "./Actions.tsx";
-import { useOpen } from "./Progress.tsx";
-import { ProjectPrs } from "./Prs.tsx";
+import { RepoPanel } from "./Prs.tsx";
+
+/** Whether the project has a Repo tab: a repo on GitHub, or a folder Sidecar can help put there. */
+export function hasRepoTab(project: Project) {
+  return !!project.repo || (!!project.local && !project.local.holdsRepos);
+}
 
 export function ProjectRepo({ project, prs, now, sessions }: { project: Project; prs: PullRequests; now: number; sessions: Session[] }) {
   const local = project.local;
-  if (project.repo) return <ProjectPrs project={project} prs={prs} now={now} />;
+  if (project.repo) return <RepoPanel project={project} prs={prs} now={now} />;
   if (!local || local.holdsRepos) return null; // not read yet, or a folder of repos
   if (local.remote) {
     return (
-      <p title={local.remote} className="mb-1.5 truncate border-l-2 border-border px-2 pl-2.5 font-mono text-[11px] text-subtle-foreground">
+      <p title={local.remote} className="truncate px-2 font-mono text-[11px] text-subtle-foreground">
         origin is not on GitHub: {local.remote}
       </p>
     );
@@ -48,8 +51,7 @@ const field =
   "h-7 min-w-0 rounded-md border border-border bg-background px-2 text-[12px] text-foreground transition-[border-color] hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 
 function PublishHelper({ project, local, sessions }: { project: Project; local: LocalRepo; sessions: Session[] }) {
-  const [open, setOpen] = useOpen(`sidecar.publish.${project.key}`, false);
-  const accounts = useAccounts(open);
+  const accounts = useAccounts(true);
   const id = useId();
   const [owner, setOwner] = useState("");
   const [name, setName] = useState(() => repoName(project.name));
@@ -91,20 +93,17 @@ function PublishHelper({ project, local, sessions }: { project: Project; local: 
   }
 
   return (
-    <ChainOfThought open={open} onOpenChange={setOpen} className="mb-1.5 px-2">
-      <ChainOfThoughtHeader className="w-full">
-        <span className="min-w-0 truncate font-mono text-[11px]">
-          {what}
-          <span className="text-subtle-foreground"> · set it up</span>
-        </span>
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent list={false}>
+    <div className="px-2">
+      <p className="text-[12px] text-foreground">
+        {what}
+        <span className="text-muted-foreground">. Choose where it goes, and a session here makes the repo and pushes it.</span>
+      </p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
-          className="flex flex-col gap-2.5 pt-1 pb-2 pl-1 text-[12px]"
+          className="flex flex-col gap-2.5 pt-2.5 pb-2 text-[12px]"
         >
           {accounts?.error && <p className="text-status-waiting-foreground">{accounts.error}</p>}
 
@@ -228,7 +227,6 @@ function PublishHelper({ project, local, sessions }: { project: Project; local: 
             </p>
           )}
         </form>
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+    </div>
   );
 }
