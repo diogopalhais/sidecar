@@ -52,17 +52,25 @@ function sidecar(): Plugin {
       // The door for http://sidecar.localhost: scripts/install-domain.sh forwards port 80
       // here. The forward needs a port of its own, because pf drops direct connections
       // to the port it forwards to, and the Toolbelt, hooks and status line use 4317.
-      const door = net.createServer((client) => {
-        const upstream = net.connect(4317, "127.0.0.1");
-        client.pipe(upstream).pipe(client);
-        client.on("error", () => upstream.destroy());
-        upstream.on("error", () => client.destroy());
-      });
-      door.on("error", (error: NodeJS.ErrnoException) =>
-        console.warn(`sidecar.localhost is off: port 4318 is not free (${error.code}).`),
-      );
-      door.listen(4318, "127.0.0.1");
-      server.httpServer?.once("close", () => door.close());
+      // One door for the whole process: when this file changes, Vite restarts the server
+      // in place, and the new server runs this before the old one closes. A second door
+      // would find 4318 still taken and fail, and then the old one would close, leaving
+      // none. The door only passes bytes to 4317, so the same one serves every restart.
+      const process_ = globalThis as { sidecarDoor?: net.Server };
+      if (!process_.sidecarDoor) {
+        const door = net.createServer((client) => {
+          const upstream = net.connect(4317, "127.0.0.1");
+          client.pipe(upstream).pipe(client);
+          client.on("error", () => upstream.destroy());
+          upstream.on("error", () => client.destroy());
+        });
+        door.on("error", (error: NodeJS.ErrnoException) => {
+          console.warn(`sidecar.localhost is off: port 4318 is not free (${error.code}).`);
+          process_.sidecarDoor = undefined; // try again at the next restart
+        });
+        door.listen(4318, "127.0.0.1");
+        process_.sidecarDoor = door;
+      }
 
       server.middlewares.use("/api/stream", (req, res) => {
         res.writeHead(200, {
