@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Makes Sidecar permanent on this Mac:
 #   1. A login agent starts the server at login and restarts it if it stops.
-#   2. An iTerm AutoLaunch script adds Sidecar to the Toolbelt at every iTerm launch.
+#   2. An iTerm AutoLaunch script adds Sidecar to the Toolbelt and opens the Toolbelt in every window.
 # Run again after moving the repo or changing Node. `scripts/install.sh --uninstall` removes both.
 set -euo pipefail
 

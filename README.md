@@ -51,7 +51,7 @@ scripts/install.sh --uninstall  # remove both
 ```
 
 - A login agent starts the server at login and restarts it if it stops. Its log is `~/Library/Logs/sidecar.log`. While it runs, `pnpm dev` stops with "Found another Vite dev process", because the server is already running.
-- An iTerm script adds Sidecar to the Toolbelt each time iTerm starts. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Sidecar**.
+- An iTerm script adds Sidecar to the Toolbelt each time iTerm starts, and opens the Toolbelt in each window. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Sidecar** once.
 - Run the script again after you move the folder or change Node.
 
 ## Development
