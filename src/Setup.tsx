@@ -38,7 +38,7 @@ export function useSetup(demo: boolean) {
 
 async function openFile(id: string, onError: (m: string) => void) {
   const res = await fetch(`/api/open?id=${encodeURIComponent(id)}`, { method: "POST" }).catch(() => undefined);
-  if (!res?.ok) onError((res ? await res.text() : "") || "Could not reach the Sidecar server.");
+  if (!res?.ok) onError((res ? await res.text() : "") || "Could not reach the Collie server.");
 }
 
 function useError() {
@@ -118,7 +118,7 @@ export function Setup({ data, now }: { data?: SetupData; now: number }) {
   );
 }
 
-/** Which app opens the files listed here and in Skills. Saved in Sidecar's settings. */
+/** Which app opens the files listed here and in Skills. Saved in Collie's settings. */
 function EditorPicker({ editor, onError }: { editor: SetupData["editor"]; onError: (m: string) => void }) {
   const [picked, setPicked] = useState<string>();
   const value = picked ?? editor.current;
@@ -127,7 +127,7 @@ function EditorPicker({ editor, onError }: { editor: SetupData["editor"]; onErro
     const res = await fetch(`/api/editor?id=${encodeURIComponent(id)}`, { method: "POST" }).catch(() => undefined);
     if (!res?.ok) {
       setPicked(undefined);
-      onError((res ? await res.text() : "") || "Could not reach the Sidecar server.");
+      onError((res ? await res.text() : "") || "Could not reach the Collie server.");
     }
   };
   return (

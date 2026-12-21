@@ -20,8 +20,8 @@ const SHOW = 5;
 
 /** What Claude reported in this session: issues, decisions and the rest. Closed until opened; the header counts each kind. */
 export function Reports({ sessionKey, reports }: { sessionKey: string; reports: Report[] }) {
-  const [open, setOpen] = useOpen(`sidecar.fold.reports.${sessionKey}`, false);
-  const [all, setAll] = useOpen(`sidecar.reports.all.${sessionKey}`, false);
+  const [open, setOpen] = useOpen(`collie.fold.reports.${sessionKey}`, false);
+  const [all, setAll] = useOpen(`collie.reports.all.${sessionKey}`, false);
   const counts = ORDER.map((k) => [k, reports.filter((r) => r.kind === k).length] as const).filter(([, n]) => n > 0);
   const shown = all ? reports : reports.slice(0, SHOW);
 

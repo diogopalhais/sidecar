@@ -1,4 +1,4 @@
-// Sidecar's logo: a pixel jellyfish that pulses and drifts. Adapted from the
+// Collie's logo: a pixel jellyfish that pulses and drifts. Adapted from the
 // pixloader jellyfish loader. It draws in the element's text colour, holds
 // still when the person asks for reduced motion, and also makes the favicon.
 import { useEffect, useRef } from "react";

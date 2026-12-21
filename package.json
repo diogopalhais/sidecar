@@ -1,5 +1,5 @@
 {
-  "name": "sidecar",
+  "name": "collie",
   "private": true,
   "type": "module",
   "scripts": {

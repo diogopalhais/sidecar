@@ -128,10 +128,10 @@ export function demoSnapshot(): Snapshot {
         starter: { kind: "terminal", terminal: "iTerm" },
       },
       {
-        id: "s4", stoppable: false, pid: 49269, name: "vite", ports: [4317], network: false, cwd: "/Users/me/sidecar", startedAt: now - 5 * 3600_000,
-        command: "node /Users/me/sidecar/node_modules/.bin/vite",
+        id: "s4", stoppable: false, pid: 49269, name: "vite", ports: [4317], network: false, cwd: "/Users/me/collie", startedAt: now - 5 * 3600_000,
+        command: "node /Users/me/collie/node_modules/.bin/vite",
         launch: "vite",
-        starter: { kind: "launchd", label: "dev.sidecar.server" },
+        starter: { kind: "launchd", label: "dev.collie.server" },
       },
     ],
     sessions: [

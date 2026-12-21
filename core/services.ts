@@ -95,7 +95,7 @@ export class ServiceScanner {
   /**
    * Stops a service: SIGTERM to the top of its tree and every process under it,
    * then SIGKILL to those still running after 3 seconds. `protect` holds pids
-   * that must never get a signal, such as Sidecar's own.
+   * that must never get a signal, such as Collie's own.
    */
   async stop(id: string, claudePid: number | undefined, protect: Set<number>) {
     const table = await processTable();
@@ -104,7 +104,7 @@ export class ServiceScanner {
     if (!p || `${p.pid}-${p.startedAt}` !== id) throw new Error("It has already stopped.");
     const top = topOf(pid, table, claudePid ?? 0) ?? p;
     const targets = treeOf(top.pid, table).filter((t) => t.pid > 1 && !protect.has(t.pid) && t.pid !== claudePid && !isSystem(t.command));
-    if (!targets.some((t) => t.pid === pid)) throw new Error("Sidecar will not stop this process.");
+    if (!targets.some((t) => t.pid === pid)) throw new Error("Collie will not stop this process.");
 
     const signal = (t: Proc, sig: NodeJS.Signals) => {
       try {
@@ -237,7 +237,7 @@ export function topOf(pid: number, table: Map<number, Proc>, claudePid = 0): Pro
   return top;
 }
 
-/** Apps, macOS itself and Claude Code: never a service, and never stopped from Sidecar. */
+/** Apps, macOS itself and Claude Code: never a service, and never stopped from Collie. */
 function isSystem(command: string) {
   const exe = command.split(/\s+/)[0] ?? "";
   return /^\/(Applications|System|usr\/libexec|usr\/sbin)\//.test(exe) || exe.includes("/claude/versions/") || basename(exe) === "claude";
@@ -274,7 +274,7 @@ async function environments(pids: number[]) {
 
 const KEYS = ["CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "AI_AGENT", "CLAUDE_JOB_DIR", "ITERM_SESSION_ID", "REX_BLOCK", "TERM_PROGRAM", "XPC_SERVICE_NAME"];
 
-/** The variables Sidecar needs from `ps eww` output, which puts the environment after the command. Exported for tests. */
+/** The variables Collie needs from `ps eww` output, which puts the environment after the command. Exported for tests. */
 export function parseEnv(text: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const key of KEYS) {

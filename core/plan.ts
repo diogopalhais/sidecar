@@ -1,5 +1,5 @@
 // A plan file lets a session show its steps when it has no task tools: a
-// markdown checklist at ~/.claude/sidecar/plans/<sessionId>.md, written by the
+// markdown checklist at ~/.claude/collie/plans/<sessionId>.md, written by the
 // session itself.
 //
 //   - [x] Spec and interview          done
@@ -9,11 +9,11 @@
 // Any other line is ignored.
 
 import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Step } from "./types.ts";
+import { DATA_DIR } from "./data-dir.ts";
 
-export const PLANS = join(homedir(), ".claude", "sidecar", "plans");
+export const PLANS = join(DATA_DIR, "plans");
 
 const cache = new Map<string, { mtime: number; steps: Step[] }>();
 

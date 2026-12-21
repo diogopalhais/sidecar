@@ -1,7 +1,7 @@
 // Shows a session's card from anywhere in the window: the "Needs you" strip, the Services list.
 
 /** Asks the page to show a session's card: its project opens, then the card scrolls into view. */
-export const REVEAL = "sidecar:reveal";
+export const REVEAL = "collie:reveal";
 
 export function reveal(key: string) {
   dispatchEvent(new CustomEvent(REVEAL, { detail: key }));

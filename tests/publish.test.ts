@@ -10,13 +10,13 @@ import { localRepo } from "../core/repo.ts";
 import type { LocalRepo } from "../core/types.ts";
 
 const clean: LocalRepo = { git: true, commits: 2, uncommitted: 0, hasLicense: true, hasReadme: true, branch: "main" };
-const choice = { owner: "me", name: "sidecar", visibility: "private" as const, description: "", license: "none" as const };
+const choice = { owner: "me", name: "collie", visibility: "private" as const, description: "", license: "none" as const };
 
 test("a clean repo with a licence and README: check, create, confirm", () => {
   const prompt = publishPrompt(choice, clean);
-  assert.match(prompt, /^Publish this project to GitHub as me\/sidecar \(private\)\./);
+  assert.match(prompt, /^Publish this project to GitHub as me\/collie \(private\)\./);
   assert.match(prompt, /1\. Check every file/);
-  assert.match(prompt, /2\. Create the repo and push: gh repo create me\/sidecar --private --source \. --remote origin --push\n/);
+  assert.match(prompt, /2\. Create the repo and push: gh repo create me\/collie --private --source \. --remote origin --push\n/);
   assert.match(prompt, /3\. Check that the push worked/);
   assert.doesNotMatch(prompt, /LICENSE|README|uncommitted/);
 });
@@ -46,7 +46,7 @@ test("repo names keep what GitHub allows", () => {
 });
 
 test("a folder's git state: commits, uncommitted files, no remote", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "sidecar-repo-"));
+  const dir = mkdtempSync(join(tmpdir(), "collie-repo-"));
   assert.deepEqual((await localRepo(dir)).git, false);
   const git = (...args: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
   git("init", "-q", "-b", "main");
@@ -54,7 +54,7 @@ test("a folder's git state: commits, uncommitted files, no remote", async () => 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ description: "A test" }));
   git("add", "README.md");
   git("commit", "-q", "-m", "first");
-  const parent = mkdtempSync(join(tmpdir(), "sidecar-parent-"));
+  const parent = mkdtempSync(join(tmpdir(), "collie-parent-"));
   execFileSync("git", ["init", "-q", join(parent, "child")]);
   assert.equal((await localRepo(parent)).holdsRepos, true);
   const state = await localRepo(dir);

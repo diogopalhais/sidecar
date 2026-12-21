@@ -8,13 +8,13 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Proposal } from "./types.ts";
+import { DATA_DIR } from "./data-dir.ts";
 
-/** The folder the summary call runs in. Sidecar hides sessions from it. */
-export const SUMMARIZER_DIR = join(homedir(), ".claude", "sidecar", "summarizer");
-const CACHE = join(homedir(), ".claude", "sidecar", "summaries.json");
+/** The folder the summary call runs in. Collie hides sessions from it. */
+export const SUMMARIZER_DIR = join(DATA_DIR, "summarizer");
+const CACHE = join(DATA_DIR, "summaries.json");
 const KEEP = 200; // cached summaries
 const RETRY_AFTER = 10 * 60_000; // after a failed call
 const MAX_INPUT = 12_000; // characters of the reply sent, from its end
@@ -66,7 +66,7 @@ export class Summarizer {
       this.onChange();
     } catch (error) {
       this.failed.set(job.hash, Date.now() + RETRY_AFTER);
-      console.warn(`[sidecar] summary failed: ${(error as Error).message}`);
+      console.warn(`[collie] summary failed: ${(error as Error).message}`);
     } finally {
       this.running = false;
       void this.next();

@@ -33,7 +33,7 @@ export interface Step {
 
 export interface Progress {
   /** tasks: Claude Code's task list (TaskCreate, TaskUpdate, TodoWrite).
-      plan: a checklist file in ~/.claude/sidecar/plans/<sessionId>.md */
+      plan: a checklist file in ~/.claude/collie/plans/<sessionId>.md */
   source: "tasks" | "plan";
   steps: Step[];
 }
@@ -81,7 +81,7 @@ export interface ActivityData {
 
 export type ReportKind = "issue" | "diversion" | "insight" | "follow_up" | "decision" | "risk" | "milestone";
 
-/** Something Claude reported with the Sidecar tool. */
+/** Something Claude reported with the Collie tool. */
 export interface Report {
   id: string;
   kind: ReportKind;
@@ -282,7 +282,7 @@ export interface Service {
   cwd?: string;
   startedAt: number;
   starter: ServiceStarter;
-  stoppable: boolean; // false for Sidecar's own server and launchd jobs, which launchd would start again
+  stoppable: boolean; // false for Collie's own server and launchd jobs, which launchd would start again
 }
 
 export type ServiceStarter =

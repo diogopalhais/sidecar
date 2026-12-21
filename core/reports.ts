@@ -1,10 +1,11 @@
-// Items Claude reports with the Sidecar MCP tool (bin/sidecar-mcp.mjs). The
+// Items Claude reports with the Collie MCP tool (bin/collie-mcp.mjs). The
 // tool only answers "Reported"; the items are read back from the transcript,
 // so they need no other store and follow the session they were made in.
 
 import type { Report, ReportKind } from "./types.ts";
 
-export const REPORT_TOOL = "mcp__sidecar__report";
+/** The report tool's name, then its name from before the rename, so older transcripts still show their reports. */
+export const REPORT_TOOLS = ["mcp__collie__report", "mcp__sidecar__report"];
 export const REPORT_KINDS: ReportKind[] = ["issue", "diversion", "insight", "follow_up", "decision", "risk", "milestone"];
 const CAUSES = new Set(["user", "claude", "external"]);
 
@@ -16,7 +17,7 @@ export class Reports {
     if (!Array.isArray(content)) return;
     const time = record.timestamp ? Date.parse(record.timestamp) : Date.now();
     for (const block of content) {
-      if (record.type === "assistant" && block?.type === "tool_use" && block.name === REPORT_TOOL) {
+      if (record.type === "assistant" && block?.type === "tool_use" && REPORT_TOOLS.includes(block.name)) {
         const item = toReport(block.id, block.input, time);
         if (item) this.items.set(block.id, item);
       }

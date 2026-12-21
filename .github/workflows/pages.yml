@@ -1,5 +1,5 @@
 # Publishes the landing page in site/ to GitHub Pages
-# (https://diogopalhais.xyz/sidecar/) after each push to main that changes it.
+# (https://diogopalhais.xyz/collie/) after each push to main that changes it.
 # The repo's Pages source must be "GitHub Actions" (Settings › Pages).
 name: Pages
 

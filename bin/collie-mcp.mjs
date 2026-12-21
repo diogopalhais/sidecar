@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Sidecar's MCP server: one tool, `report`, that Claude calls to tell you about
+// Collie's MCP server: one tool, `report`, that Claude calls to tell you about
 // issues, diversions, insights, follow-ups, decisions, risks and milestones.
-// It stores nothing: Sidecar reads each call back from the session transcript.
+// It stores nothing: Collie reads each call back from the session transcript.
 // It speaks MCP's JSON-RPC over stdio, one message per line, with no packages.
 
 import { createInterface } from "node:readline";
@@ -10,9 +10,9 @@ const KINDS = ["issue", "diversion", "insight", "follow_up", "decision", "risk",
 
 const TOOL = {
   name: "report",
-  title: "Report to Sidecar",
+  title: "Report to Collie",
   description: [
-    "Tell the person watching this session something they should know. It shows under this session in the Sidecar app beside their terminal.",
+    "Tell the person watching this session something they should know. It shows under this session in the Collie app beside their terminal.",
     "Report as you work, at the moment it happens, not in a summary at the end. Report when you:",
     "- issue: find a bug or problem, whether or not you fix it",
     "- diversion: leave the task to do something else (set caused_by)",
@@ -67,7 +67,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
         result: {
           protocolVersion: m.params?.protocolVersion ?? "2025-06-18",
           capabilities: { tools: {} },
-          serverInfo: { name: "sidecar", version: "0.1.0" },
+          serverInfo: { name: "collie", version: "0.1.0" },
         },
       });
     case "ping":

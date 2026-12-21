@@ -1,4 +1,4 @@
-// Run: pnpm test. Checks how Sidecar finds services and who started them.
+// Run: pnpm test. Checks how Collie finds services and who started them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -78,7 +78,7 @@ test("names are the program and its subcommand", () => {
   assert.equal(nameOf("/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m http.server 8765"), "http.server");
   assert.equal(clean("/usr/local/bin/node /opt/homebrew/bin/pnpm dev --port 4321"), "pnpm dev --port 4321");
   assert.equal(clean("/usr/bin/node /Users/me/work/node_modules/portless/dist/cli.js proxy start"), "portless proxy start");
-  assert.equal(clean("/usr/bin/node /Users/me/sidecar/node_modules/vite/bin/vite.js"), "vite");
+  assert.equal(clean("/usr/bin/node /Users/me/collie/node_modules/vite/bin/vite.js"), "vite");
 });
 
 test("the environment says who started a process", () => {
@@ -92,7 +92,7 @@ test("the environment says who started a process", () => {
     kind: "terminal",
     terminal: "iTerm",
   });
-  assert.deepEqual(starterOf(parseEnv("node vite XPC_SERVICE_NAME=dev.sidecar.server")), { kind: "launchd", label: "dev.sidecar.server" });
+  assert.deepEqual(starterOf(parseEnv("node vite XPC_SERVICE_NAME=dev.collie.server")), { kind: "launchd", label: "dev.collie.server" });
   assert.deepEqual(starterOf(parseEnv("node vite XPC_SERVICE_NAME=0")), { kind: "unknown" });
   assert.equal(agentName("codex_agent"), "codex");
 });

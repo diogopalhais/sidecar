@@ -1,4 +1,4 @@
-// Sidecar's landing page: the jellyfish logo, the live demo and the copy button.
+// Collie's landing page: the jellyfish logo, the live demo and the copy button.
 // No build step: this file and vendor/hashvatar.js are served as they are.
 import { renderHashvatar } from "./vendor/hashvatar.js";
 
@@ -124,7 +124,7 @@ function startTerminal() {
   tick();
 }
 
-/* ---------- The panel: Sidecar beside the terminal ---------- */
+/* ---------- The panel: Collie beside the terminal ---------- */
 
 const SESSIONS = [
   {
@@ -338,7 +338,7 @@ function startPanel() {
     }
   }, 2600);
 
-  // The story: one session asks, you answer, then the other asks. It waits for you, as Sidecar does.
+  // The story: one session asks, you answer, then the other asks. It waits for you, as Collie does.
   const ORDER = ["deploy", "notes"];
   let turn = 0;
 

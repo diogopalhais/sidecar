@@ -1,4 +1,4 @@
-// What Claude Code hooks and the status line tell Sidecar, per session. Both
+// What Claude Code hooks and the status line tell Collie, per session. Both
 // scripts in bin/ send their JSON here through the server.
 //
 // Hooks give the one state the transcript cannot: a permission prompt. The
@@ -45,7 +45,7 @@ export class HookStore {
     return info;
   }
 
-  /** A hook event. Returns true when it changed what Sidecar shows. */
+  /** A hook event. Returns true when it changed what Collie shows. */
   event(p: any, now = Date.now()): boolean {
     const id = p?.session_id;
     const name = p?.hook_event_name;
@@ -115,7 +115,7 @@ export class HookStore {
     return changed;
   }
 
-  /** The status line's JSON. Returns true when it changed what Sidecar shows. */
+  /** The status line's JSON. Returns true when it changed what Collie shows. */
   status(p: any): boolean {
     const id = p?.session_id;
     if (typeof id !== "string") return false;

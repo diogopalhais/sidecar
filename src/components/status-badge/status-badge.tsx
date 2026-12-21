@@ -1,4 +1,4 @@
-// From Neon UI (ui.neon.com, MIT). Changed for Sidecar: the statuses are the
+// From Neon UI (ui.neon.com, MIT). Changed for Collie: the statuses are the
 // states of a Claude Code session, and the badge can carry a duration.
 
 import type { ComponentProps } from "react";

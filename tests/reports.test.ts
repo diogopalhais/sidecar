@@ -7,7 +7,7 @@ const t = (s: number) => new Date(Date.UTC(2026, 11, 18, 10, 0, s)).toISOString(
 const report = (id: string, input: object, s = 1) => ({
   type: "assistant",
   timestamp: t(s),
-  message: { content: [{ type: "tool_use", id, name: "mcp__sidecar__report", input }] },
+  message: { content: [{ type: "tool_use", id, name: "mcp__collie__report", input }] },
 });
 
 test("reports are listed newest first, with only the fields that apply", () => {
@@ -32,4 +32,14 @@ test("a rejected or invalid call reports nothing", () => {
   r.record(report("b", { type: "gossip", title: "x" }));
   r.record(report("c", { type: "issue", title: "" }));
   assert.equal(r.list().length, 0);
+});
+
+test("reports made with the tool's name from before the rename still show", () => {
+  const r = new Reports();
+  r.record({
+    type: "assistant",
+    timestamp: t(1),
+    message: { content: [{ type: "tool_use", id: "old", name: "mcp__sidecar__report", input: { type: "milestone", title: "Shipped" } }] },
+  });
+  assert.deepEqual(r.list().map((x) => x.title), ["Shipped"]);
 });

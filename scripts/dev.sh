@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Runs a branch of Sidecar beside the main one, so work in progress is usable
+# Runs a branch of Collie beside the main one, so work in progress is usable
 # without putting it on main:
-#   http://sidecar.localhost      main, from ~/projects/sidecar (port 4317)
-#   http://dev.sidecar.localhost  a branch, from ~/projects/sidecar-dev (port 4327)
-# The dev folder is a git worktree. Do branch work there, and ~/projects/sidecar
+#   http://collie.localhost      main, from ~/projects/collie (port 4317)
+#   http://dev.collie.localhost  a branch, from ~/projects/collie-dev (port 4327)
+# The dev folder is a git worktree. Do branch work there, and ~/projects/collie
 # stays on main. A login agent keeps the dev server running, like the main one.
-# The main server routes dev.sidecar.localhost here and passes hooks on, so the
+# The main server routes dev.collie.localhost here and passes hooks on, so the
 # port 80 rule from scripts/install-domain.sh serves both names.
 #
 #   scripts/dev.sh <branch>   check the branch out in the dev folder (made from main
@@ -14,14 +14,18 @@
 #   scripts/dev.sh --stop     stop the dev server; the folder stays
 set -euo pipefail
 
-LABEL="dev.sidecar.dev"
+LABEL="dev.collie.dev"
 PORT=4327
 MAIN="$(git -C "${0:A:h}" rev-parse --path-format=absolute --git-common-dir)"
 MAIN="${MAIN:h}"
 DEV="${MAIN}-dev"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/Library/Logs/sidecar-dev.log"
+LOG="$HOME/Library/Logs/collie-dev.log"
 DOMAIN="gui/$(id -u)"
+
+# The dev agent from before the rename, when this app was Sidecar.
+launchctl bootout "$DOMAIN/dev.sidecar.dev" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/dev.sidecar.dev.plist"
 
 if [[ "${1:-}" == "--stop" ]]; then
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
@@ -82,7 +86,7 @@ cat > "$PLIST" <<PLIST
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>$agent_path</string>
-    <key>SIDECAR_PORT</key><string>$PORT</string>
+    <key>COLLIE_PORT</key><string>$PORT</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -100,7 +104,7 @@ launchctl bootstrap "$DOMAIN" "$PLIST"
 
 for _ in {1..30}; do
   if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$PORT/"; then
-    echo "Serving $(git -C "$DEV" branch --show-current) at http://dev.sidecar.localhost (log: $LOG)"
+    echo "Serving $(git -C "$DEV" branch --show-current) at http://dev.collie.localhost (log: $LOG)"
     exit 0
   fi
   sleep 0.5

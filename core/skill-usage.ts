@@ -11,9 +11,10 @@ import { createReadStream } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { DATA_DIR } from "./data-dir.ts";
 
 const PROJECTS = join(homedir(), ".claude", "projects");
-const CACHE = join(homedir(), ".claude", "sidecar", "skill-usage.json");
+const CACHE = join(DATA_DIR, "skill-usage.json");
 const WINDOW_DAYS = 30;
 const MAX_LINE = 1_000_000; // larger lines are request copies, not records that matter here
 
@@ -125,7 +126,7 @@ export class SkillUsageScanner {
   }
 
   private async save() {
-    await mkdir(join(homedir(), ".claude", "sidecar"), { recursive: true });
+    await mkdir(DATA_DIR, { recursive: true });
     await writeFile(CACHE, JSON.stringify({ version: 1, files: this.files }));
   }
 }

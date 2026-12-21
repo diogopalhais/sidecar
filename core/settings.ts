@@ -1,14 +1,14 @@
-// Sidecar's own settings, kept in ~/.claude/sidecar/settings.json.
+// Collie's own settings, kept in ~/.claude/collie/settings.json.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { DATA_DIR } from "./data-dir.ts";
 
 export interface Settings {
   sound: boolean; // a short sound when a session starts waiting on you
   editor?: string; // the app that opens files: a bundle id, "system" for the macOS default, or a command; the first editor installed when missing
 }
 
-const PATH = join(homedir(), ".claude", "sidecar", "settings.json");
+const PATH = join(DATA_DIR, "settings.json");
 const DEFAULTS: Settings = { sound: true };
 
 export async function loadSettings(): Promise<Settings> {

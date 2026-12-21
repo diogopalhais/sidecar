@@ -1,4 +1,4 @@
-// Starting a Claude Code session from Sidecar: a "+" on each project's header,
+// Starting a Claude Code session from Collie: a "+" on each project's header,
 // and a list of your recent folders in the window header, for projects that
 // are not on the board yet. Both open a new iTerm tab running claude there.
 
@@ -21,7 +21,7 @@ export async function openSession(cwd: string, name: string) {
     body: JSON.stringify({ cwd }),
   }).catch(() => undefined);
   if (res?.ok) note(`Opened a new iTerm tab in ${name}`);
-  else note((res ? await res.text() : "") || "Could not reach the Sidecar server.");
+  else note((res ? await res.text() : "") || "Could not reach the Collie server.");
 }
 
 /** The "+" on a project's header. */
@@ -67,7 +67,7 @@ const DEMO_FOLDERS: RecentFolder[] = [
   { path: "/Users/me/projects/site", name: "site", lastUsed: Date.now() - 4 * 60_000 },
   { path: "/Users/me/projects/notes-tool", name: "notes-tool", lastUsed: Date.now() - 3 * 3600_000 },
   { path: "/Users/me/work/an-extremely-long-repository-name-for-testing-truncation", name: "an-extremely-long-repository-name-for-testing-truncation", lastUsed: Date.now() - 2 * 86400_000 },
-  { path: "/Users/me/projects/sidecar", name: "sidecar", lastUsed: Date.now() - 40 * 60_000, nearby: true },
+  { path: "/Users/me/projects/collie", name: "collie", lastUsed: Date.now() - 40 * 60_000, nearby: true },
 ];
 
 function FolderList({ title, folders, now, onDone }: { title: string; folders: RecentFolder[]; now: number; onDone: () => void }) {

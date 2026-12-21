@@ -43,7 +43,7 @@ export function App() {
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="-my-1 -ml-1 flex shrink-0 items-center gap-1 text-[13px] font-semibold">
           <Jellyfish size={24} className="text-foreground" />
-          Sidecar
+          Collie
           <DevMarker />
         </h1>
         <p aria-live="polite" className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-subtle-foreground tabular-nums">
@@ -76,7 +76,7 @@ export function App() {
 
       {connection === "lost" && (
         <p role="status" className="mx-4 mt-3 rounded-md bg-status-waiting-surface px-3 py-2 text-[12px] text-status-waiting-foreground">
-          Lost the connection to the Sidecar server. Retrying…
+          Lost the connection to the Collie server. Retrying…
         </p>
       )}
 
@@ -116,7 +116,7 @@ export function App() {
 }
 
 /**
- * Says when this page comes from the dev server (dev.sidecar.localhost, a branch in
+ * Says when this page comes from the dev server (dev.collie.localhost, a branch in
  * progress) and not the main one, with the branch, so the two are never mixed up.
  */
 function DevMarker() {
@@ -132,12 +132,12 @@ function DevMarker() {
     return () => removeEventListener("focus", check);
   }, []);
   useEffect(() => {
-    document.title = branch ? `Sidecar dev · ${branch}` : "Sidecar";
+    document.title = branch ? `Collie dev · ${branch}` : "Collie";
   }, [branch]);
   if (!branch) return null;
   return (
     <span
-      title={`The dev server: branch ${branch}, from the sidecar-dev worktree. The main Sidecar is at sidecar.localhost.`}
+      title={`The dev server: branch ${branch}, from the collie-dev worktree. The main Collie is at collie.localhost.`}
       className="ml-1.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] font-normal text-primary"
     >
       <span className="shrink-0">dev</span>
@@ -212,8 +212,8 @@ function projectServices(project: Project, sessions: Session[], services: Servic
  */
 function ProjectSection(props: { project: Project; rows: Session[]; prs: PullRequests; services: Service[]; now: number }) {
   const { project, rows, prs, services, now } = props;
-  const [open, setOpen] = useOpen(`sidecar.project.${project.key}`, true);
-  const [stored, setTab] = useStored<ProjectTab>(`sidecar.project.tab.${project.key}`, "agents", PROJECT_TABS);
+  const [open, setOpen] = useOpen(`collie.project.${project.key}`, true);
+  const [stored, setTab] = useStored<ProjectTab>(`collie.project.tab.${project.key}`, "agents", PROJECT_TABS);
   const family = useContext(Family);
   const all = rows.flatMap((s) => withChildren(s, family));
   const waiting = all.filter((s) => s.state === "waiting").length;
@@ -226,7 +226,7 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
   const isQuiet = (s: Session) => s.state === "idle" && now - s.stateSince > QUIET_AFTER && withChildren(s, family).length === 1;
   const active = rows.filter((s) => !isQuiet(s));
   const quiet = rows.filter(isQuiet);
-  const [quietOpen, setQuietOpen] = useOpen(`sidecar.fold.quiet.${project.key}`, false);
+  const [quietOpen, setQuietOpen] = useOpen(`collie.fold.quiet.${project.key}`, false);
 
   const tabs: ProjectTab[] = ["agents", ...(hasRepoTab(project) ? (["repo"] as const) : []), ...(mine.length ? (["services"] as const) : [])];
   const tab = tabs.includes(stored) ? stored : "agents";
@@ -439,7 +439,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
   const children = family.get(s.key) ?? [];
   const [replying, setReplying] = useState(false);
   // Folded, a card keeps its title, status, summary and an open prompt's choices.
-  const [open, setOpen] = useOpen(`sidecar.card.${s.key}`, true);
+  const [open, setOpen] = useOpen(`collie.card.${s.key}`, true);
   const bodyId = `s-body-${s.key}`;
 
   // A "Needs you" chip for this session, or for one started inside it, unfolds the card.
@@ -466,7 +466,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
     setError(undefined);
     if (demo) return;
     const res = await fetch(`/api/jump?key=${encodeURIComponent(s.key)}`, { method: "POST" }).catch(() => undefined);
-    if (!res?.ok) fail((res ? await res.text() : "") || "Could not reach the Sidecar server.");
+    if (!res?.ok) fail((res ? await res.text() : "") || "Could not reach the Collie server.");
   }
 
   return (
@@ -582,7 +582,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           <div id={bodyId}>
             {s.waiting?.kind === "job" && (
               <p
-                title={`${s.waiting.text}\n\nSidecar cannot answer background jobs: answer it where you run your background jobs in Claude Code.`}
+                title={`${s.waiting.text}\n\nCollie cannot answer background jobs: answer it where you run your background jobs in Claude Code.`}
                 className="mt-1 line-clamp-2 text-[12px] leading-[18px] text-foreground"
               >
                 {s.waiting.text}

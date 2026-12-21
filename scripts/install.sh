@@ -1,20 +1,25 @@
 #!/bin/zsh
-# Makes Sidecar permanent on this Mac:
+# Makes Collie permanent on this Mac:
 #   1. A login agent starts the server at login and restarts it if it stops.
-#   2. An iTerm AutoLaunch script adds Sidecar to the Toolbelt and opens the Toolbelt in every window.
+#   2. An iTerm AutoLaunch script adds Collie to the Toolbelt and opens the Toolbelt in every window.
 # Run again after moving the repo or changing Node. `scripts/install.sh --uninstall` removes both.
 set -euo pipefail
 
-LABEL="dev.sidecar.server"
+LABEL="dev.collie.server"
 REPO="${0:A:h:h}"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/Library/Logs/sidecar.log"
+LOG="$HOME/Library/Logs/collie.log"
 AUTOLAUNCH="$HOME/Library/Application Support/iTerm2/Scripts/AutoLaunch"
 DOMAIN="gui/$(id -u)"
 
+# The login agent and Toolbelt script from before the rename, when this app was Sidecar.
+OLD_LABEL="dev.sidecar.server"
+launchctl bootout "$DOMAIN/$OLD_LABEL" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$OLD_LABEL.plist" "$AUTOLAUNCH/sidecar_toolbelt.py"
+
 if [[ "${1:-}" == "--uninstall" ]]; then
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-  rm -f "$PLIST" "$AUTOLAUNCH/sidecar_toolbelt.py"
+  rm -f "$PLIST" "$AUTOLAUNCH/collie_toolbelt.py"
   echo "Removed the login agent and the Toolbelt script."
   exit 0
 fi
@@ -68,8 +73,8 @@ launchctl bootstrap "$DOMAIN" "$PLIST"
 echo "Login agent installed: $PLIST (log: $LOG)"
 
 mkdir -p "$AUTOLAUNCH"
-cp "$REPO/scripts/iterm/sidecar_toolbelt.py" "$AUTOLAUNCH/sidecar_toolbelt.py"
-echo "Toolbelt script installed: $AUTOLAUNCH/sidecar_toolbelt.py"
+cp "$REPO/scripts/iterm/collie_toolbelt.py" "$AUTOLAUNCH/collie_toolbelt.py"
+echo "Toolbelt script installed: $AUTOLAUNCH/collie_toolbelt.py"
 runtimes=("$HOME/Library/Application Support/iTerm2/iterm2env"*(N/))
 if (( ${#runtimes} == 0 )); then
   echo "iTerm's Python runtime is missing: in iTerm, choose Scripts > Manage > Install Python Runtime, then restart iTerm." >&2

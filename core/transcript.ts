@@ -5,7 +5,7 @@
 
 import { open, stat } from "node:fs/promises";
 import { Activity } from "./activity.ts";
-import { REPORT_TOOL, Reports } from "./reports.ts";
+import { REPORT_TOOLS, Reports } from "./reports.ts";
 import { describe } from "./describe.ts";
 import { shellPaths, type ShellRun } from "./shell.ts";
 import type { CurrentAction, Step, StepStatus, Waiting } from "./types.ts";
@@ -99,7 +99,7 @@ export class TranscriptReader {
             line.includes('"Task') ||
             line.includes("TodoWrite") ||
             line.includes("Task #") ||
-            line.includes(REPORT_TOOL) ||
+            REPORT_TOOLS.some((tool) => line.includes(tool)) ||
             line.includes('"away_summary"') ||
             line.includes('"file-history-') ||
             line.includes('"is_error":true')

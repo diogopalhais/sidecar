@@ -35,7 +35,7 @@ export function useOpen(storageKey: string, initial: boolean) {
 
 /** A session's steps: a summary line that opens into the full list. */
 export function Progress({ sessionKey, progress }: { sessionKey: string; progress: ProgressData }) {
-  const [open, setOpen] = useOpen(`sidecar.fold.steps.${sessionKey}`, false);
+  const [open, setOpen] = useOpen(`collie.fold.steps.${sessionKey}`, false);
   const { steps } = progress;
   const done = steps.filter((s) => s.status === "completed").length;
   const active = steps.find((s) => s.status === "in_progress");
