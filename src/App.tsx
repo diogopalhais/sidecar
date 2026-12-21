@@ -40,14 +40,15 @@ export function App() {
   const mood: WardMood = waiting > 0 ? "alert" : working === 0 ? "sleep" : "watch";
   useEffect(() => setWardFavicon(mood), [mood]);
   // One sentence beside the ward says what its mood means. The counts by state are in the Sessions totals.
-  const headline =
+  // The short form fits beside the branch in a sidebar; the sentence shows when the header is wider.
+  const [headline, short] =
     waiting > 0
-      ? `${waiting} ${waiting === 1 ? "session waits" : "sessions wait"} on you`
+      ? [`${waiting} ${waiting === 1 ? "session waits" : "sessions wait"} on you`, `${waiting} waiting`]
       : working > 0
-        ? `${working} ${working === 1 ? "session" : "sessions"} working`
+        ? [`${working} ${working === 1 ? "session" : "sessions"} working`, `${working} working`]
         : sessions.length > 0
-          ? "All quiet"
-          : "";
+          ? ["All quiet", "All quiet"]
+          : ["", ""];
   const projects = (snapshot?.projects ?? []).filter((project) => topLevel.some((s) => s.projectKey === project.key));
   const [grid, columns] = useColumns();
   const lanes = planLanes(
@@ -59,24 +60,26 @@ export function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
-      {/* Three columns: the branch and the status on the left, the brand in the centre,
-          the buttons on the right. The side columns share the rest of the width equally,
-          so the brand stays centred; the status wraps to a second line in a sidebar. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-4 py-2.5">
+      {/* Three columns: the branch and the status on one line on the left, the brand in the
+          centre, the buttons on the right. The side columns share the rest of the width
+          equally, so the brand stays centred. */}
+      <div className="@container grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 px-4 py-2.5">
         <h1 className="col-start-2 row-start-1 -my-1 flex items-center gap-2 font-brand text-[20px] leading-none font-semibold text-muted-foreground">
           <Ward size={32} mood={mood} />
           Ward
         </h1>
-        <div className="col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-1">
+        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
           <DevMarker />
           <p
             aria-live="polite"
+            title={headline}
             className={cn(
-              "line-clamp-2 max-w-full text-[13px] leading-4 font-medium text-balance tabular-nums",
+              "shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums",
               waiting > 0 ? "text-status-waiting-foreground" : "text-muted-foreground",
             )}
           >
-            {headline}
+            <span className="@[40rem]:hidden">{short}</span>
+            <span className="hidden @[40rem]:inline">{headline}</span>
           </p>
         </div>
         <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-3">
@@ -165,10 +168,11 @@ function DevMarker() {
   return (
     <span
       title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
-      className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
+      className="inline-flex h-5 max-w-full min-w-0 shrink items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
     >
-      <span className="shrink-0">dev</span>
-      <span className="min-w-0 truncate">· {branch}</span>
+      {/* In a sidebar the colour says "dev", so the branch gets the room. */}
+      <span className="hidden shrink-0 @[40rem]:inline">dev ·</span>
+      <span className="min-w-0 truncate">{branch}</span>
     </span>
   );
 }
