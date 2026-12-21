@@ -59,26 +59,30 @@ export function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
-      {/* On a narrow window the sentence takes its own line, so it is never cut off. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-        <h1 className="-my-1 -ml-0.5 flex shrink-0 items-center gap-2 font-brand text-[20px] leading-none font-semibold">
+      {/* Three columns: the branch and the status on the left, the brand in the centre,
+          the buttons on the right. The side columns share the rest of the width equally,
+          so the brand stays centred; the status wraps to a second line in a sidebar. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-4 py-2.5">
+        <h1 className="col-start-2 row-start-1 -my-1 flex items-center gap-2 font-brand text-[20px] leading-none font-semibold text-muted-foreground">
           <Ward size={32} mood={mood} />
           Ward
-          <DevMarker />
         </h1>
-        <p
-          aria-live="polite"
-          className={cn(
-            "order-last w-full min-w-0 truncate text-[13px] font-medium tabular-nums min-[30rem]:order-none min-[30rem]:w-auto min-[30rem]:flex-1",
-            waiting > 0 ? "text-status-waiting-foreground" : "text-muted-foreground",
-          )}
-        >
-          {headline}
-        </p>
-        <div className="ml-auto flex items-center gap-3">
-        <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
-        <ShortcutsButton open={keys.help} onToggle={() => keys.setHelp(!keys.help)} />
-        {snapshot && <SoundToggle on={snapshot.sound} />}
+        <div className="col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-1">
+          <DevMarker />
+          <p
+            aria-live="polite"
+            className={cn(
+              "line-clamp-2 max-w-full text-[13px] leading-4 font-medium text-balance tabular-nums",
+              waiting > 0 ? "text-status-waiting-foreground" : "text-muted-foreground",
+            )}
+          >
+            {headline}
+          </p>
+        </div>
+        <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-3">
+          <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
+          <ShortcutsButton open={keys.help} onToggle={() => keys.setHelp(!keys.help)} />
+          {snapshot && <SoundToggle on={snapshot.sound} />}
         </div>
       </div>
       {starting && <NewSessionPanel now={now} onDone={() => setStarting(false)} />}
@@ -161,7 +165,7 @@ function DevMarker() {
   return (
     <span
       title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
-      className="ml-0.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
+      className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
     >
       <span className="shrink-0">dev</span>
       <span className="min-w-0 truncate">· {branch}</span>
