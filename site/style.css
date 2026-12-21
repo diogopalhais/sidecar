@@ -169,7 +169,7 @@ li a {
   top: 16px;
 }
 
-.jelly {
+.collie {
   display: block;
   flex: none;
   image-rendering: pixelated;
@@ -1048,7 +1048,7 @@ kbd {
   align-items: center;
   text-align: center;
 }
-.install .jelly {
+.install .collie {
   color: var(--fg);
   margin-bottom: 20px;
 }

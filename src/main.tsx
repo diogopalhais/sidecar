@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
-import { setJellyfishFavicon } from "@/components/jellyfish/jellyfish";
+import { setCollieFavicon } from "@/components/collie/collie";
 import "./index.css";
 
-setJellyfishFavicon();
+setCollieFavicon();
 
 // Before the rename the app was Sidecar, and kept folds and open panels under
 // "sidecar." keys. Move them once, so they stay as they were.

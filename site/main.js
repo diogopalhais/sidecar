@@ -1,41 +1,34 @@
-// Collie's landing page: the jellyfish logo, the live demo and the copy button.
+// Collie's landing page: the collie logo, the live demo and the copy button.
 // No build step: this file and vendor/hashvatar.js are served as they are.
 import { renderHashvatar } from "./vendor/hashvatar.js";
 
 const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => reduceQuery.matches;
 
-/* ---------- Jellyfish: the app's logo (src/components/jellyfish), in plain JS ---------- */
+/* ---------- Collie: the app's logo (src/components/collie), in plain JS ---------- */
 
-const BELL = [
-  [-2, -5], [-1, -5], [0, -5], [1, -5], [2, -5],
-  [-3, -4], [-2, -4], [-1, -4], [0, -4], [1, -4], [2, -4], [3, -4],
-  [-4, -3], [-3, -3], [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [3, -3], [4, -3],
-  [-4, -2], [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2], [4, -2],
-  [-4, -1], [-3, -1], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [3, -1], [4, -1],
-  [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0],
-];
-const TENTACLES = [-4, -2, 0, 2, 4];
-const STILL_AT = 900; // a frame where the bell is lit and the tentacles show
+// Opacity per character: dark fur, the folded ear tips, the white blaze and ruff. "_" is an open eye.
+const ALPHA = { "#": 0.92, "+": 0.62, ".": 0.3 };
+const FACE = ["  ###..###  ", "   ##..##   ", "   #....#   ", "    ....    ", "    .##.    ", " ..      .. ", "............"];
+const EYES_OPEN = " ##_#..#_## ";
+const EYES_SHUT = " ####..#### ";
+const SPRITES = {
+  watch: [" +        + ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_OPEN, ...FACE],
+  blink: [" +        + ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_SHUT, ...FACE],
+  alert: ["  #      #  ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_OPEN, ...FACE],
+  sleep: ["            ", " +        + ", " ###    ### ", " ####..#### ", EYES_SHUT, ...FACE],
+};
+const GRID = 12;
 
-function drawJelly(ctx, size, cell, t, [r, g, b]) {
-  const fill = (a) => `rgba(${r},${g},${b},${a})`;
+function drawCollie(ctx, size, cell, rows, [r, g, b]) {
   ctx.clearRect(0, 0, size, size);
-  const cx = size / 2;
-  const cy = size / 2 - cell / 2;
-  const bob = Math.sin(0.0014 * t) * (cell > 1 ? 1.5 : 0.7);
-  for (const [x, y] of BELL) {
-    const wave = Math.max(0, Math.sin(0.002 * t - 0.28 * Math.hypot(x, y))) ** 2;
-    ctx.fillStyle = fill(0.2 + 0.6 * wave);
-    ctx.fillRect(Math.round(cx + x * cell), Math.round(cy + y * cell + bob), cell, cell);
-  }
-  TENTACLES.forEach((x0, i) => {
-    const phase = 0.0022 * t + 0.8 * i;
-    for (let k = 1; k <= 5; k++) {
-      const alpha = (0.55 - 0.08 * k) * Math.abs(Math.sin(phase + 0.3 * k));
-      if (alpha < 0.04) continue;
-      ctx.fillStyle = fill(alpha);
-      ctx.fillRect(Math.round(cx + (x0 + 1.2 * Math.sin(phase + 0.5 * k)) * cell), Math.round(cy + k * cell + bob), cell, cell);
+  const offset = Math.round((size - GRID * cell) / 2);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const alpha = ALPHA[row[x]];
+      if (!alpha) continue;
+      ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+      ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
     }
   });
 }
@@ -51,41 +44,58 @@ function rgbOf(el) {
   return [r, g, b];
 }
 
-function startJellies() {
-  const jellies = [...document.querySelectorAll("canvas.jelly")].map((canvas) => {
+/** Every canvas.collie on the page, by element. Each has a mood: watch, alert or sleep. */
+const collies = new Map();
+
+function paintCollie(c) {
+  drawCollie(c.ctx, c.size, c.cell, SPRITES[c.shut ? "blink" : c.mood], c.color);
+}
+
+/** Changes a collie's mood, such as alert while the demo session waits. */
+function setMood(canvas, mood) {
+  const c = collies.get(canvas);
+  if (!c || c.mood === mood) return;
+  c.mood = mood;
+  paintCollie(c);
+}
+
+function startCollies() {
+  for (const canvas of document.querySelectorAll("canvas.collie")) {
     const size = Number(canvas.dataset.size || 24);
     const scale = Math.max(2, devicePixelRatio || 1);
     canvas.width = canvas.height = size * scale;
     canvas.style.width = canvas.style.height = `${size}px`;
     const ctx = canvas.getContext("2d");
     ctx.scale(scale, scale);
-    return { canvas, ctx, size, cell: Math.max(1, Math.floor(size / 12)), color: rgbOf(canvas), visible: true };
-  });
-
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      const j = jellies.find((j) => j.canvas === e.target);
-      if (j) j.visible = e.isIntersecting;
-    }
-  });
-  jellies.forEach((j) => seen.observe(j.canvas));
+    const c = { ctx, size, cell: Math.max(1, Math.floor(size / GRID)), color: rgbOf(canvas), mood: canvas.dataset.mood || "watch", shut: false };
+    collies.set(canvas, c);
+    paintCollie(c);
+  }
 
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =>
-    requestAnimationFrame(() => jellies.forEach((j) => (j.color = rgbOf(j.canvas)))),
+    requestAnimationFrame(() => {
+      for (const [canvas, c] of collies) {
+        c.color = rgbOf(canvas);
+        paintCollie(c);
+      }
+    }),
   );
 
-  const start = performance.now();
-  let raf = 0;
-  const frame = () => {
-    const t = reduced() ? STILL_AT : performance.now() - start;
-    for (const j of jellies) if (j.visible || reduced()) drawJelly(j.ctx, j.size, j.cell, t, j.color);
-    raf = reduced() ? 0 : requestAnimationFrame(frame);
-  };
-  frame();
-  reduceQuery.addEventListener("change", () => {
-    cancelAnimationFrame(raf);
-    frame();
-  });
+  // Watching collies blink now and then. An alert one stares, a sleeping one is shut.
+  setInterval(() => {
+    if (reduced()) return;
+    const watching = [...collies.values()].filter((c) => c.mood === "watch");
+    for (const c of watching) {
+      c.shut = true;
+      paintCollie(c);
+    }
+    setTimeout(() => {
+      for (const c of watching) {
+        c.shut = false;
+        paintCollie(c);
+      }
+    }, 140);
+  }, 4800);
 }
 
 /* ---------- The terminal: the session you work in ---------- */
@@ -192,6 +202,7 @@ function startPanel() {
   const cardsEl = document.getElementById("cards");
   const strip = document.getElementById("strip");
   const counts = document.getElementById("counts");
+  const panelCollie = document.getElementById("panel-collie");
   if (!cardsEl) return;
 
   const stripInner = el("div");
@@ -285,6 +296,8 @@ function startPanel() {
     const waiting = n("waiting");
     counts.innerHTML =
       (waiting ? `<span class="w">${waiting} waiting</span> · ` : "") + `${n("working")} working · ${n("idle")} idle`;
+    // The panel's collie puts its ears up while a session waits.
+    setMood(panelCollie, waiting ? "alert" : "watch");
 
     // The "Needs you" strip.
     const waitingCards = all.filter((c) => c.status?.state === "waiting");
@@ -408,7 +421,7 @@ function startCopy() {
   }
 }
 
-startJellies();
+startCollies();
 startTerminal();
 startPanel();
 startCopy();

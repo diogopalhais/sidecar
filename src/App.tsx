@@ -2,7 +2,7 @@ import { Bot, ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, Serv
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Project, PullRequest, PullRequests, Service, Session, SessionState } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
-import { Jellyfish } from "@/components/jellyfish/jellyfish";
+import { Collie } from "@/components/collie/collie";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { StatusBadge } from "@/components/status-badge/status-badge";
 import { ToolCallChip } from "@/components/tool-call-chip/tool-call-chip";
@@ -42,7 +42,7 @@ export function App() {
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="-my-1 -ml-1 flex shrink-0 items-center gap-1 text-[13px] font-semibold">
-          <Jellyfish size={24} className="text-foreground" />
+          <Collie size={24} mood={waiting > 0 ? "alert" : count("working") === 0 ? "sleep" : "watch"} className="text-foreground" />
           Collie
           <DevMarker />
         </h1>
@@ -83,7 +83,7 @@ export function App() {
       <main className="flex-1 px-2 pb-6">
         {snapshot && sessions.length === 0 && (
           <div className="px-2 py-16 text-center">
-            <Jellyfish size={40} still className="mx-auto mb-3 text-subtle-foreground" />
+            <Collie size={40} mood="sleep" className="mx-auto mb-3 text-subtle-foreground" />
             <p className="font-medium">No Claude Code sessions running</p>
             <p className="mt-1 text-subtle-foreground">Start claude in a terminal and it appears here. Quiet for now.</p>
           </div>
