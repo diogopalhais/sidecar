@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { execFile } from "node:child_process";
 import type { IncomingMessage } from "node:http";
+import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { pickEditor } from "./core/editor.ts";
@@ -47,6 +48,21 @@ function sidecar(): Plugin {
       };
       watcher.start();
       server.httpServer?.once("close", () => watcher.stop());
+
+      // The door for http://sidecar.localhost: scripts/install-domain.sh forwards port 80
+      // here. The forward needs a port of its own, because pf drops direct connections
+      // to the port it forwards to, and the Toolbelt, hooks and status line use 4317.
+      const door = net.createServer((client) => {
+        const upstream = net.connect(4317, "127.0.0.1");
+        client.pipe(upstream).pipe(client);
+        client.on("error", () => upstream.destroy());
+        upstream.on("error", () => client.destroy());
+      });
+      door.on("error", (error: NodeJS.ErrnoException) =>
+        console.warn(`sidecar.localhost is off: port 4318 is not free (${error.code}).`),
+      );
+      door.listen(4318, "127.0.0.1");
+      server.httpServer?.once("close", () => door.close());
 
       server.middlewares.use("/api/stream", (req, res) => {
         res.writeHead(200, {

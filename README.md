@@ -54,6 +54,17 @@ scripts/install.sh --uninstall  # remove both
 - An iTerm script adds Sidecar to the Toolbelt each time iTerm starts, and opens the Toolbelt in each window. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Sidecar** once.
 - Run the script again after you move the folder or change Node.
 
+## Open it by name
+
+<http://sidecar.localhost:4317> works with no setup: macOS sends every `*.localhost` name to 127.0.0.1.
+
+```bash
+scripts/install-domain.sh              # serve it at http://sidecar.localhost, with no port (asks for your password)
+scripts/install-domain.sh --uninstall  # remove the forward
+```
+
+Only a root process can listen on port 80, so the script adds a packet filter (pf) rule that forwards loopback port 80 to 4318, and a launch daemon that loads the rule at every boot. Sidecar passes 4318 on to 4317. The forward needs a port of its own, because pf drops direct connections to the port it forwards to. It leaves `/etc/pf.conf` as it is. Every connection to port 80 on this Mac, plain `http://localhost/` included, then reaches Sidecar.
+
 ## Development
 
 ```bash
