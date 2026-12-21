@@ -1,14 +1,13 @@
-# Ward
-
-<img alt="" src="docs/images/ward.png" width="105" height="140" align="right">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+  <img alt="Ward, the control panel for Claude Code: the pixel ward logo and its wordmark, above a row of session creatures that work, wait and sleep" src="docs/images/banner-light.png">
+</picture>
 
 <a href="LICENSE"><img alt="License" src="https://shieldcn.dev/github/license/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://github.com/diogopalhais/ward/commits/main"><img alt="Last commit" src="https://shieldcn.dev/github/last-commit/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://docs.claude.com/en/docs/claude-code/overview"><img alt="For Claude Code" src="https://shieldcn.dev/badge/Claude%20Code-companion.svg?variant=branded&brand=claude&mode=dark"></a>
 
 The control panel for Claude Code on your Mac. It sits beside your terminal and shows where every session stands, how the day is going across all of them, and which ones wait on you. You act on any of them from the same window.
 
 **Website:** [diogopalhais.xyz/ward](https://diogopalhais.xyz/ward/), with a live demo.
-
-<a href="https://diogopalhais.xyz/ward/"><img alt="Ward's website: the headline &quot;Every session, the whole day, and what needs you&quot;, and a terminal with the Ward panel beside it, where a session that asks to deploy is orange, with Yes and No buttons and its creature waving in the panel's header" src="docs/images/website-dark.png"></a>
 
 ## Features
 
