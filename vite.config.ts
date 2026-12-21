@@ -34,6 +34,84 @@ function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
+/** The main Sidecar, from ~/projects/sidecar on main: the Toolbelt, hooks and status line use it. */
+const MAIN_PORT = 4317;
+/** A branch in progress, from the sidecar-dev worktree that scripts/dev.sh sets up. */
+const DEV_PORT = 4327;
+/** This server's port: the main one, unless scripts/dev.sh starts this as the dev server. */
+const PORT = Number(process.env.SIDECAR_PORT) || MAIN_PORT;
+const IS_MAIN = PORT === MAIN_PORT;
+/** Where port 80 arrives (scripts/install-domain.sh). Only the main server opens it. */
+const DOOR_PORT = Number(process.env.SIDECAR_DOOR_PORT) || (IS_MAIN ? 4318 : 0);
+
+const NO_DEV_SERVER = [
+  "HTTP/1.1 503 Service Unavailable",
+  "Content-Type: text/plain; charset=utf-8",
+  "Connection: close",
+  "",
+  "No dev server is running for dev.sidecar.localhost.",
+  "Start one from ~/projects/sidecar with: scripts/dev.sh <branch>",
+  "",
+].join("\r\n");
+
+/**
+ * Passes one connection on by the name it asks for: dev.sidecar.localhost to the dev
+ * server, every other name to the main one. It reads the Host line of the first request
+ * only: a browser never reuses a connection for another name.
+ */
+function route(client: net.Socket) {
+  client.once("data", (first: Buffer) => {
+    const host = /^host:[ \t]*([^\s:]+)/im.exec(first.toString("latin1"))?.[1]?.toLowerCase() ?? "";
+    const dev = host.startsWith("dev.");
+    const upstream = net.connect(dev ? DEV_PORT : MAIN_PORT, "127.0.0.1");
+    let connected = false;
+    upstream.once("connect", () => (connected = true));
+    upstream.on("error", () => {
+      client.unpipe(upstream);
+      if (dev && !connected) client.end(NO_DEV_SERVER);
+      else client.destroy();
+    });
+    client.on("error", () => upstream.destroy());
+    upstream.write(first);
+    client.pipe(upstream).pipe(client);
+  });
+}
+
+/**
+ * The door for http://sidecar.localhost and http://dev.sidecar.localhost. It needs a port
+ * of its own, because pf drops direct connections to the port it forwards to, and the
+ * Toolbelt, hooks and status line use 4317.
+ *
+ * One door for the whole process: when this file changes, Vite restarts the server in
+ * place and runs this again before the old server closes, so a second door would find
+ * the port taken. The door calls the route through globalThis, so each restart swaps in
+ * the new route without a new door.
+ */
+function openDoor() {
+  const shared = globalThis as { sidecarDoor?: net.Server; sidecarRoute?: (client: net.Socket) => void; sidecarRoutes?: boolean };
+  shared.sidecarRoute = route;
+  if (!DOOR_PORT || (shared.sidecarDoor && shared.sidecarRoutes)) return;
+  // A door from before routing passes everything to 4317: close it and open one that routes.
+  shared.sidecarDoor?.close();
+  const door = net.createServer((client) => shared.sidecarRoute?.(client));
+  let tries = 0;
+  door.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EADDRINUSE" && ++tries < 10) return void setTimeout(() => door.listen(DOOR_PORT, "127.0.0.1"), 200);
+    console.warn(`sidecar.localhost is off: port ${DOOR_PORT} is not free (${error.code}).`);
+    shared.sidecarDoor = undefined; // try again at the next restart
+  });
+  door.listen(DOOR_PORT, "127.0.0.1");
+  shared.sidecarDoor = door;
+  shared.sidecarRoutes = true;
+}
+
+/** The branch this server runs, for the "dev" marker in the header. */
+function currentBranch(root: string): Promise<string> {
+  return new Promise((resolve) =>
+    execFile("git", ["branch", "--show-current"], { cwd: root, timeout: 3000 }, (error, out) => resolve(error ? "" : out.trim())),
+  );
+}
+
 // Runs the watcher inside the dev server and streams snapshots to the window
 // with server-sent events. The Tauri app will host the same core later.
 function sidecar(): Plugin {
@@ -42,35 +120,23 @@ function sidecar(): Plugin {
     configureServer(server) {
       const watcher = new Watcher();
       void loadSettings().then((settings) => watcher.setSound(settings.sound));
-      // A short system sound when a session starts waiting on you.
+      // A short system sound when a session starts waiting on you. Only the main server
+      // plays it, so a dev server running beside it does not play it twice.
       watcher.onAlert = () => {
-        if (watcher.sound) execFile("afplay", ["-v", "0.6", "/System/Library/Sounds/Tink.aiff"], { timeout: 3000 }, () => {});
+        if (IS_MAIN && watcher.sound) execFile("afplay", ["-v", "0.6", "/System/Library/Sounds/Tink.aiff"], { timeout: 3000 }, () => {});
       };
       watcher.start();
       server.httpServer?.once("close", () => watcher.stop());
 
-      // The door for http://sidecar.localhost: scripts/install-domain.sh forwards port 80
-      // here. The forward needs a port of its own, because pf drops direct connections
-      // to the port it forwards to, and the Toolbelt, hooks and status line use 4317.
-      // One door for the whole process: when this file changes, Vite restarts the server
-      // in place, and the new server runs this before the old one closes. A second door
-      // would find 4318 still taken and fail, and then the old one would close, leaving
-      // none. The door only passes bytes to 4317, so the same one serves every restart.
-      const process_ = globalThis as { sidecarDoor?: net.Server };
-      if (!process_.sidecarDoor) {
-        const door = net.createServer((client) => {
-          const upstream = net.connect(4317, "127.0.0.1");
-          client.pipe(upstream).pipe(client);
-          client.on("error", () => upstream.destroy());
-          upstream.on("error", () => client.destroy());
+      openDoor();
+
+      // Which server this page talks to: the dev one shows "dev" and its branch in the header.
+      server.middlewares.use("/api/instance", (_req, res) => {
+        void currentBranch(server.config.root).then((branch) => {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ dev: !IS_MAIN, branch }));
         });
-        door.on("error", (error: NodeJS.ErrnoException) => {
-          console.warn(`sidecar.localhost is off: port 4318 is not free (${error.code}).`);
-          process_.sidecarDoor = undefined; // try again at the next restart
-        });
-        door.listen(4318, "127.0.0.1");
-        process_.sidecarDoor = door;
-      }
+      });
 
       server.middlewares.use("/api/stream", (req, res) => {
         res.writeHead(200, {
@@ -123,7 +189,19 @@ function sidecar(): Plugin {
             res.statusCode = 403;
             return res.end();
           }
-          readJson(req).then(take, () => {});
+          readJson(req).then((body) => {
+            take(body);
+            // The scripts only know 4317: pass a copy to a dev server, if one runs, so its
+            // cards show prompts and cost too. Nothing waits on it.
+            if (IS_MAIN) {
+              fetch(`http://127.0.0.1:${DEV_PORT}${path}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(1000),
+              }).catch(() => {});
+            }
+          }, () => {});
           res.statusCode = 204;
           res.end();
         });
@@ -348,6 +426,7 @@ function sidecar(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), sidecar()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  // A fixed port: the Toolbelt, the hooks and the status line all look for 4317, so a busy port must fail, not move.
-  server: { port: 4317, strictPort: true, host: "127.0.0.1" },
+  // A fixed port: the Toolbelt, the hooks and the status line all look for 4317, so a busy
+  // port must fail, not move. scripts/dev.sh runs a second server on 4327 (SIDECAR_PORT).
+  server: { port: PORT, strictPort: true, host: "127.0.0.1" },
 });

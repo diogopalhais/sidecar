@@ -73,6 +73,23 @@ pnpm typecheck
 pnpm probe       # print what Sidecar sees, then exit
 ```
 
+### Use a branch beside main
+
+The Sidecar you use every day runs from this folder, on main. A branch runs beside it from a second folder, a git worktree, so work in progress is usable without putting it on main:
+
+| Address | Folder | Port |
+|---|---|---|
+| http://sidecar.localhost | `~/projects/sidecar`, on main | 4317 |
+| http://dev.sidecar.localhost | `~/projects/sidecar-dev`, on a branch | 4327 |
+
+```bash
+scripts/dev.sh my-branch   # check out my-branch in ../sidecar-dev (made from main if new) and serve it
+scripts/dev.sh             # serve what ../sidecar-dev has checked out
+scripts/dev.sh --stop      # stop the dev server; the folder stays
+```
+
+Do the branch work in `~/projects/sidecar-dev`. A login agent keeps its server running, and it reloads as files change. The main server sends `dev.sidecar.localhost` there and passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://sidecar.localhost shows it.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

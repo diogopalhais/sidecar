@@ -44,6 +44,7 @@ export function App() {
         <h1 className="-my-1 -ml-1 flex shrink-0 items-center gap-1 text-[13px] font-semibold">
           <Jellyfish size={24} className="text-foreground" />
           Sidecar
+          <DevMarker />
         </h1>
         <p aria-live="polite" className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-subtle-foreground tabular-nums">
           {snapshot ? (
@@ -111,6 +112,37 @@ export function App() {
       </main>
       <ShortcutMessage message={keys.message} />
     </div>
+  );
+}
+
+/**
+ * Says when this page comes from the dev server (dev.sidecar.localhost, a branch in
+ * progress) and not the main one, with the branch, so the two are never mixed up.
+ */
+function DevMarker() {
+  const [branch, setBranch] = useState<string>();
+  useEffect(() => {
+    if (demo) return;
+    const check = () =>
+      fetch("/api/instance")
+        .then((r) => r.json() as Promise<{ dev: boolean; branch: string }>)
+        .then((i) => setBranch(i.dev ? i.branch || "detached" : undefined), () => {});
+    check();
+    addEventListener("focus", check);
+    return () => removeEventListener("focus", check);
+  }, []);
+  useEffect(() => {
+    document.title = branch ? `Sidecar dev · ${branch}` : "Sidecar";
+  }, [branch]);
+  if (!branch) return null;
+  return (
+    <span
+      title={`The dev server: branch ${branch}, from the sidecar-dev worktree. The main Sidecar is at sidecar.localhost.`}
+      className="ml-1.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] font-normal text-primary"
+    >
+      <span className="shrink-0">dev</span>
+      <span className="min-w-0 truncate">· {branch}</span>
+    </span>
   );
 }
 
