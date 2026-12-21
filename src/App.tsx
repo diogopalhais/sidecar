@@ -18,6 +18,7 @@ import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
 import { Changes } from "./Changes.tsx";
+import { BranchesProvider, CreatePrButton, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { REVEAL, reveal } from "./reveal.ts";
@@ -120,6 +121,7 @@ export function App() {
 
         {/* Projects in columns wide enough for a 600 px session card: see useColumns and planLanes. */}
         <Family.Provider value={family}>
+          <BranchesProvider branches={snapshot?.branches ?? {}} error={snapshot?.branchesError}>
           <SessionServicesProvider services={snapshot?.services ?? []}>
           <div ref={grid} className="grid items-start gap-x-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {snapshot &&
@@ -140,6 +142,7 @@ export function App() {
               ))}
           </div>
           </SessionServicesProvider>
+          </BranchesProvider>
         </Family.Provider>
       </main>
       <ShortcutMessage message={keys.message} />
@@ -628,6 +631,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
   // Folded, a card keeps its title, status, summary and an open prompt's choices.
   const [open, setOpen] = useOpen(`ward.card.${s.key}`, true);
   const bodyId = `s-body-${s.key}`;
+  const hasPr = useSessionPrs(s).length > 0; // its own fold shows the PR, so the last line does not repeat it
 
   // A waiting creature in the header for this session, or for one started inside it, unfolds the card.
   useEffect(() => {
@@ -737,7 +741,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           )}
         </div>
 
-        {/* An idle card can hold three actions: the ones that do not fit move to a second line, on the right. */}
+        {/* An idle card can hold several actions: the ones that do not fit move to a second line, on the right. */}
         <div className={cn("mt-1 flex min-w-0 items-center gap-2", idle && "flex-wrap justify-end gap-y-1")}>
           <StatusBadge
             className={cn(idle && "mr-auto")}
@@ -749,6 +753,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           {s.state === "working" && jumpable && <StopButton session={s} onError={fail} />}
           {idle && contextHigh(s) && <CompactButton session={s} onError={fail} />}
           {idle && <SyncButton session={s} onError={fail} />}
+          {idle && <CreatePrButton session={s} onError={fail} />}
           {idle && !s.suggestion && !replying && (
             <ReplyButton
               onClick={() => {
@@ -800,9 +805,11 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
 
             <Changes session={s} />
 
+            <SessionPrs session={s} now={now} />
+
             {s.activity && <ActivityPanel sessionKey={s.key} activity={s.activity} live={s.state === "working"} waits={s.waits} now={now} />}
 
-            <Meta session={s} pr={pr} />
+            <Meta session={s} pr={hasPr ? undefined : pr} />
           </div>
         )}
 

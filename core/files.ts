@@ -80,7 +80,7 @@ async function real(path: string): Promise<string> {
 const roots = new Map<string, { at: number; root: Promise<string | undefined> }>();
 
 /** The repo that holds a path a command named, from its nearest folder that exists. */
-function rootFor(path: string): Promise<string | undefined> {
+export function rootFor(path: string): Promise<string | undefined> {
   const hit = roots.get(path);
   if (hit && Date.now() - hit.at < RETRY) return hit.root;
   const root = (async () => {

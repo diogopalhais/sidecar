@@ -11,6 +11,8 @@ const TTL = 5000;
 
 export interface GitState {
   root: string;
+  /** The branch checked out; undefined on a detached HEAD. */
+  branch?: string;
   /** Absolute paths of changed, added, deleted and untracked files. */
   uncommitted: Set<string>;
   /** Commits on this branch not yet on its upstream; undefined without an upstream. */
@@ -63,12 +65,14 @@ async function read(cwd: string): Promise<GitState | undefined> {
 export function parseStatus(output: string, root: string): GitState {
   const uncommitted = new Set<string>();
   let ahead: number | undefined;
+  let branch: string | undefined;
   for (const line of output.split("\n")) {
     if (line.startsWith("# branch.ab ")) ahead = Number(line.split(" ")[2]?.replace("+", "")) || 0;
+    else if (line.startsWith("# branch.head ")) branch = line.slice(14) === "(detached)" ? undefined : line.slice(14);
     else if (line.startsWith("1 ")) uncommitted.add(join(root, line.split(" ").slice(8).join(" ")));
     else if (line.startsWith("2 ")) uncommitted.add(join(root, line.split(" ").slice(9).join(" ").split("\t")[0]!));
     else if (line.startsWith("u ")) uncommitted.add(join(root, line.split(" ").slice(10).join(" ")));
     else if (line.startsWith("? ")) uncommitted.add(join(root, line.slice(2)));
   }
-  return { root, uncommitted, ahead };
+  return { root, branch, uncommitted, ahead };
 }

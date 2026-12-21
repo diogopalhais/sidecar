@@ -171,6 +171,18 @@ function common(n: any) {
   };
 }
 
+/** Runs a GraphQL query. gh fails when any part of the answer has an error, such as one deleted branch: the rest still counts. */
+export async function graphql(query: string): Promise<any> {
+  const out = await new Promise<string>((resolve, reject) =>
+    execFile("gh", ["api", "graphql", "-f", `query=${query}`], { timeout: 30_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) =>
+      error && !stdout.trim().startsWith("{") ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout),
+    ),
+  );
+  const answer = JSON.parse(out);
+  if (!answer.data) throw new Error(answer.errors?.[0]?.message ?? answer.message ?? "GitHub did not answer.");
+  return answer.data;
+}
+
 function gh(args: string[]): Promise<string> {
   return new Promise((resolve, reject) =>
     execFile("gh", args, { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) =>
@@ -179,7 +191,7 @@ function gh(args: string[]): Promise<string> {
   );
 }
 
-function message(error: unknown) {
+export function message(error: unknown) {
   const text = error instanceof Error ? error.message : String(error);
   if (/ENOENT/.test(text)) return "The gh command is not installed.";
   if (/auth|login|401/i.test(text)) return "gh is not logged in. Run gh auth login.";

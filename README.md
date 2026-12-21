@@ -23,6 +23,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 - **Live state:** working, waiting, idle or in the background, with the tool it runs now. Sessions are grouped by project, in an order that does not change.
 - **Progress:** the steps of its task list, its subagents and the sessions it started, and its recent activity.
 - **Changes:** the files it edited, with their git state, and the lines it added and removed.
+- **Its pull request:** whether it can merge and what stops it, the checks that fail or still run, and the reviews, comments and unresolved threads. It follows the branch the session pushed, also in another repo or worktree.
 - **Cost and limits:** its cost, how full its context is, its model and its permission mode.
 - **What Claude reports:** issues, decisions, risks, insights, milestones and follow-ups, which Claude sends as it works.
 
@@ -41,7 +42,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 ### Act from the window
 
 - **Answer:** allow or deny permission prompts, answer questions, reply, compact, stop, or jump to the session's pane. When Claude asks to go ahead, the card shows what it will do, summarised by Claude Haiku, with an Ok button.
-- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
+- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Create PR, once a branch is pushed, asks Claude to open its pull request. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
 - **Start:** a new iTerm tab running `claude` in any project or recent folder. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
 - **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
 

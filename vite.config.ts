@@ -347,6 +347,7 @@ function ward(): Plugin {
           return res.end();
         }
         void watcher.github.refresh(true);
+        void watcher.branchPrs.refresh(true);
         res.statusCode = 204;
         res.end();
       });

@@ -10,6 +10,8 @@ import { readdir, readFile, access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { BranchPrs } from "./branch-prs.ts";
+import { sessionBranches } from "./branches.ts";
 import { GitHub } from "./github.ts";
 import { HookStore } from "./hooks.ts";
 import { readPlan } from "./plan.ts";
@@ -91,6 +93,7 @@ export class Watcher {
   private listeners = new Set<(s: Snapshot) => void>();
   private hooks = new HookStore();
   readonly github = new GitHub(() => this.emit());
+  readonly branchPrs = new BranchPrs(() => this.emit());
   private usage = new SkillUsageScanner();
   private jobs: Job[] = [];
   private usageTimer?: ReturnType<typeof setInterval>;
@@ -133,6 +136,7 @@ export class Watcher {
     clearInterval(this.timer);
     this.timer = undefined;
     this.github.stop();
+    this.branchPrs.stop();
     clearInterval(this.usageTimer);
     clearTimeout(this.servicesTimer);
   }
@@ -296,6 +300,8 @@ export class Watcher {
       sound: this.sound,
       hooks: this.hooksSeen,
       prs: this.github.state,
+      branches: this.branchPrs.state,
+      branchesError: this.branchPrs.error,
       limits: this.hooks.limits,
       projects,
       sessions,
@@ -378,6 +384,7 @@ export class Watcher {
       const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
       await this.checkRepos(shown);
       this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
+      this.branchPrs.setBranches([...this.tracked.values()].flatMap((t) => (t.session.state === "ended" ? [] : (t.session.branches ?? []))));
       this.emit();
     } catch (error) {
       console.error("[ward] scan failed", error);
@@ -591,11 +598,14 @@ export class Watcher {
     s.outcomeAt = r?.lastReplyAt;
     s.recap = r?.recap;
     s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now) : undefined;
+    s.branches = await sessionBranches(s.cwd, s.files, r?.shell, s.activeSince, now);
 
     // While a session waits, read its menu from the screen, so the window can offer the same choices.
     s.menu = state === "waiting" && canAct(s) ? await this.readMenu(terminal) : undefined;
 
     if (state !== s.state) {
+      // Its turn may have opened a PR or answered a review.
+      if (s.state === "working" && s.branches?.length) void this.branchPrs.refresh();
       s.stateSince = s.state === "unknown" && state !== "waiting" ? entry.statusUpdatedAt ?? now : now;
       if (state === "waiting" && s.waiting) s.stateSince = s.waiting.since;
       s.state = state;

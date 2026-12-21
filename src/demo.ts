@@ -82,6 +82,38 @@ export function demoSnapshot(): Snapshot {
         { url: "https://github.com/me/site/pull/40", repo: "me/site", number: 40, title: "Nightly report script", draft: false, updatedAt: now, role: "mine", branch: "nightly", checks: "none", review: "required", needsYou: false },
       ],
     },
+    branches: {
+      "me/site#fix/scrapbook-grid": {
+        base: "main", head: "a1", ahead: 3,
+        pr: {
+          repo: "me/site", number: 41, url: "https://github.com/me/site/pull/41", title: "Scrapbook: fit the grid on phones", base: "main", head: "a1", additions: 212, deletions: 48,
+          verdict: { can: "no", text: "Cannot merge yet", needsYou: true, reasons: ["1 check fails", "1 check still runs", "Changes are requested", "1 unresolved thread"] },
+          checks: [
+            { name: "test / playwright (webkit, phone, shard 2 of 4, with a long name to test truncation)", state: "failed", url: "https://github.com/me/site/actions/runs/1" },
+            { name: "preview", state: "running", url: "https://github.com/me/site/actions/runs/2" },
+            { name: "lint", state: "passed" }, { name: "types", state: "passed" }, { name: "docs", state: "skipped" },
+          ],
+          commentCount: 27,
+          comments: [
+            { id: "1", kind: "thread", author: "a-colleague", text: "This also changes the desktop grid. Can the minimum apply only under 40rem?", at: now - 9 * min, url: "https://github.com/me/site/pull/41#r1", where: "src/components/scrapbook/a-very-long-folder-name-for-truncation/scrapbook.css:118", replies: 2 },
+            { id: "2", kind: "changes", author: "a-colleague", text: "", at: now - 9 * min, url: "https://github.com/me/site/pull/41#r2" },
+            { id: "3", kind: "comment", author: "preview-deployments-bot-with-a-long-name", text: "Preview is ready at https://fix-scrapbook-grid.site-preview.example.com/scrapbook/with/a/long/path/that/does/not/break", at: now - 30 * min, url: "https://github.com/me/site/pull/41#r3" },
+            { id: "4", kind: "approved", author: "second-reviewer", text: "Looks good on my phone.", at: now - 3 * 3600_000, url: "https://github.com/me/site/pull/41#r4" },
+            { id: "5", kind: "review", author: "third-reviewer", text: "Two questions, nothing that blocks.", at: now - 4 * 3600_000, url: "https://github.com/me/site/pull/41#r5" },
+            { id: "6", kind: "comment", author: "me", text: "Screenshots at 320, 390 and 1280px are in the description.", at: now - 5 * 3600_000, url: "https://github.com/me/site/pull/41#r6" },
+          ],
+        },
+      },
+      "me/site#docs/readme": {
+        base: "main", head: "c1", ahead: 1,
+        pr: {
+          repo: "me/site", number: 39, url: "https://github.com/me/site/pull/39", title: "README: install and run", base: "main", head: "c1", additions: 18, deletions: 41,
+          verdict: { can: "yes", text: "Can merge", needsYou: true, reasons: [] },
+          checks: [{ name: "lint", state: "passed" }], comments: [], commentCount: 0,
+        },
+      },
+      "me/site#feat/rss": { base: "main", head: "s1", ahead: 2 },
+    },
     projects: [
       {
         key: "/Users/me/projects/notes-tool",
@@ -141,6 +173,7 @@ export function demoSnapshot(): Snapshot {
         permissionMode: "auto",
         state: "working",
         branch: "fix/scrapbook-grid",
+        branches: [{ repo: "me/site", branch: "fix/scrapbook-grid", sha: "a1", dir: "~/projects/site" }],
         action: { tool: "Edit", verb: "Editing", target: "Scrapbook.tsx", since: now - 4000, done: false },
         activity: demoActivity(now),
         crons: [
@@ -197,6 +230,7 @@ export function demoSnapshot(): Snapshot {
         terminal: "Rex",
         state: "idle",
         branch: "docs/readme",
+        branches: [{ repo: "me/site", branch: "docs/readme", sha: "c1", dir: "~/projects/site" }],
         stateSince: now - 7 * min,
         lastPrompt: "make the install section shorter and check every command",
         outcome: "The install section is now four lines, and every command in it runs on a clean clone.",
@@ -217,6 +251,15 @@ export function demoSnapshot(): Snapshot {
             "Open a draft PR with the screenshots",
           ],
         },
+      }),
+      base({
+        key: "s",
+        title: "RSS feed",
+        state: "idle",
+        stateSince: now - min,
+        branch: "feat/rss",
+        branches: [{ repo: "me/site", branch: "feat/rss", sha: "s1", dir: "~/projects/site" }],
+        outcome: "I pushed 2 commits to feat/rss. The feed validates and lists every post.",
       }),
       base({
         key: "q",

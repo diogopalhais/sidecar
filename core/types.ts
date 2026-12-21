@@ -153,6 +153,7 @@ export interface Session {
   outcomeAt?: number; // when that reply was written
   recap?: { text: string; at: number }; // Claude Code's own "while you were away" summary, the latest one
   files?: FileChanges; // files this session edited, with their git state
+  branches?: SessionBranch[]; // the pushed branches this session works on, its own folder's first
   permissionMode?: string; // from hook events: "default", "plan", "acceptEdits", "auto", "bypassPermissions"
   job?: Job; // a background job's own record, for background sessions
   parentKey?: string; // the live session that started this one, found through the process tree
@@ -170,6 +171,63 @@ export interface FileChanges {
   edited: { path: string; label: string; uncommitted: boolean; outside: boolean }[]; // outside: in no git repo
   ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
+}
+
+/** A branch on GitHub that a session works on: checked out in its folder, or in another repo or worktree it committed in. */
+export interface SessionBranch {
+  repo: string; // owner/name
+  branch: string;
+  sha: string; // the last commit pushed from this Mac
+  dir: string; // the folder that has it checked out, with ~ for home
+}
+
+/** A pushed branch as GitHub sees it. */
+export interface BranchStatus {
+  base: string; // the repo's default branch
+  head?: string; // its last commit; undefined when the branch is deleted
+  ahead: number; // commits that are not on the default branch
+  pr?: PrDetail; // its open pull request, or else its newest one
+}
+
+/** Whether a pull request can merge now, and what stops it. */
+export interface MergeVerdict {
+  can: "yes" | "no" | "wait" | "merged" | "closed"; // wait: GitHub is still working it out
+  text: string; // "Can merge", "Merge conflict"
+  reasons: string[]; // more to know, such as "A review is required"
+  needsYou: boolean; // something to fix, not only to wait for
+}
+
+export interface PrCheck {
+  name: string;
+  state: "passed" | "failed" | "running" | "skipped";
+  url?: string;
+}
+
+export interface PrComment {
+  id: string;
+  kind: "comment" | "approved" | "changes" | "review" | "thread"; // thread: an unresolved one on a line of code
+  author: string;
+  text: string;
+  at: number;
+  url: string;
+  where?: string; // threads: file and line
+  replies?: number;
+}
+
+/** The pull request of a session's branch, with what its card shows. */
+export interface PrDetail {
+  repo: string; // where the PR is: the parent repo for a fork
+  number: number;
+  url: string;
+  title: string;
+  base: string;
+  head: string; // the last commit in it
+  additions: number;
+  deletions: number;
+  verdict: MergeVerdict;
+  checks: PrCheck[]; // failed first, then running
+  comments: PrComment[]; // newest first
+  commentCount: number; // all of them, also those not listed
 }
 
 /** A background job, from ~/.claude/jobs/<id>/state.json and timeline.jsonl. */
@@ -317,6 +375,9 @@ export interface Snapshot {
   sound: boolean;
   hooks: boolean; // true once any hook event has arrived
   prs: PullRequests;
+  /** The sessions' pushed branches and their pull requests, by "owner/name#branch". */
+  branches: Record<string, BranchStatus>;
+  branchesError?: string;
   limits?: Limits;
   projects: Project[];
   sessions: Session[];
