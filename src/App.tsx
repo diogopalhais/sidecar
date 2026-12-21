@@ -116,7 +116,7 @@ export function App() {
           </div>
         )}
 
-        {/* Projects in columns wide enough for a 500 px session card: see useColumns and planLanes. */}
+        {/* Projects in columns wide enough for a 600 px session card: see useColumns and planLanes. */}
         <Family.Provider value={family}>
           <SessionServicesProvider services={snapshot?.services ?? []}>
           <div ref={grid} className="grid items-start gap-x-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
@@ -200,12 +200,12 @@ function useOutsideLinks() {
 }
 
 /**
- * A session card is at least 500 px wide, so its title, status and actions sit
+ * A session card is at least 600 px wide, so its title, status and actions sit
  * on one line. The project panel around it adds 14 px (6 px padding and a 1 px
- * border on each side), so a column needs 514 px. Below two columns' width
+ * border on each side), so a column needs 614 px. Below two columns' width
  * there is one column at full width, as in a sidebar.
  */
-const CARD_MIN = 500;
+const CARD_MIN = 600;
 const COLUMN_MIN = CARD_MIN + 14;
 const COLUMN_GAP = 16;
 
