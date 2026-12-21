@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { act } from "./Actions.tsx";
 import { RepoPanel } from "./Prs.tsx";
 
-/** Whether the project has a Repo tab: a repo on GitHub, or a folder Collie can help put there. */
+/** Whether the project has a Repo tab: a repo on GitHub, or a folder Ward can help put there. */
 export function hasRepoTab(project: Project) {
   return !!project.repo || (!!project.local && !project.local.holdsRepos);
 }
@@ -39,12 +39,12 @@ function useAccounts(enabled: boolean) {
     if (new URLSearchParams(location.search).has("demo")) return setAccounts({ login: "me", orgs: ["my-team"] });
     fetch("/api/github/accounts")
       .then((r) => r.json() as Promise<Accounts>)
-      .then(setAccounts, () => setAccounts({ orgs: [], error: "Could not reach the Collie server." }));
+      .then(setAccounts, () => setAccounts({ orgs: [], error: "Could not reach the Ward server." }));
   }, [enabled, accounts]);
   return accounts;
 }
 
-/** Sessions of the project that can take the prompt now: idle, in a pane Collie can type into. */
+/** Sessions of the project that can take the prompt now: idle, in a pane Ward can type into. */
 const canTake = (s: Session) => s.state === "idle" && s.kind !== "bg" && (s.terminal === "iTerm" || s.terminal === "Rex");
 
 const field =
@@ -218,7 +218,7 @@ function PublishHelper({ project, local, sessions }: { project: Project; local: 
             <p className="text-subtle-foreground">
               {sessions.some((s) => s.state === "working" || s.state === "waiting")
                 ? "The sessions here are busy. Send it when one is idle, or copy it."
-                : "No session here can take it from Collie: copy it into one."}
+                : "No session here can take it from Ward: copy it into one."}
             </p>
           )}
           {status && (

@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /* ─────────────────────────────────────────────────────────
- * A link to something outside Collie, drawn as a small
+ * A link to something outside Ward, drawn as a small
  * badge with the icon of where it goes: GitHub's mark for
  * github.com, a server for a local port, a globe otherwise.
  * The icon tells you where a click takes you before you

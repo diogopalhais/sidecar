@@ -1,4 +1,4 @@
-// Collie's own settings, kept in ~/.claude/collie/settings.json.
+// Ward's own settings, kept in ~/.claude/ward/settings.json.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DATA_DIR } from "./data-dir.ts";

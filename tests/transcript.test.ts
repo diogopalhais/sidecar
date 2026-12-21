@@ -16,7 +16,7 @@ const ask = line({
 const answer = line({ type: "user", timestamp: t, message: { content: [{ type: "tool_result", tool_use_id: "q1", content: "A" }] } });
 
 test("a question without an answer means waiting, and the answer clears it", async () => {
-  const file = join(await mkdtemp(join(tmpdir(), "collie-")), "s.jsonl");
+  const file = join(await mkdtemp(join(tmpdir(), "ward-")), "s.jsonl");
   await writeFile(file, line({ type: "user", timestamp: t, message: { content: "spec the app" } }) + ask);
   const r = new TranscriptReader(file);
   await r.update();
@@ -32,7 +32,7 @@ test("a question without an answer means waiting, and the answer clears it", asy
 });
 
 test("a half-written last line is read once it is complete", async () => {
-  const file = join(await mkdtemp(join(tmpdir(), "collie-")), "s.jsonl");
+  const file = join(await mkdtemp(join(tmpdir(), "ward-")), "s.jsonl");
   await writeFile(file, ask.slice(0, 40));
   const r = new TranscriptReader(file);
   await r.update();
@@ -43,7 +43,7 @@ test("a half-written last line is read once it is complete", async () => {
 });
 
 test("the task list follows TaskCreate and TaskUpdate", async () => {
-  const file = join(await mkdtemp(join(tmpdir(), "collie-")), "s.jsonl");
+  const file = join(await mkdtemp(join(tmpdir(), "ward-")), "s.jsonl");
   const create = (id: string, n: string, subject: string) =>
     line({ type: "assistant", timestamp: t, message: { content: [{ type: "tool_use", id, name: "TaskCreate", input: { subject, activeForm: `${subject}ing` } }] } }) +
     line({ type: "user", timestamp: t, toolUseResult: { task: { id: n } }, message: { content: [{ type: "tool_result", tool_use_id: id, content: `Task #${n} created successfully: ${subject}` }] } });
@@ -60,7 +60,7 @@ test("recaps and edited files are read from Claude Code's own records", async ()
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { TranscriptReader } = await import("../core/transcript.ts");
-  const dir = await mkdtemp(join(tmpdir(), "collie-"));
+  const dir = await mkdtemp(join(tmpdir(), "ward-"));
   const path = join(dir, "t.jsonl");
   const lines = [
     { type: "file-history-snapshot", snapshot: { trackedFileBackups: { "/repo/a.ts": {}, "/repo/b.ts": {} } } },
@@ -97,7 +97,7 @@ test("Bash calls are kept with the paths they name and when they ran", async () 
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { TranscriptReader } = await import("../core/transcript.ts");
-  const dir = await mkdtemp(join(tmpdir(), "collie-"));
+  const dir = await mkdtemp(join(tmpdir(), "ward-"));
   const path = join(dir, "t.jsonl");
   const use = (id: string, command: string, at: string) => ({
     type: "assistant",

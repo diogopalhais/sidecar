@@ -1,4 +1,4 @@
-// From Neon UI (ui.neon.com, MIT). Changed for Collie: Lucide icons in place
+// From Neon UI (ui.neon.com, MIT). Changed for Ward: Lucide icons in place
 // of Hugeicons, the spinner stops under reduced motion, and the detail text
 // meets 4.5:1 contrast.
 import { Check, LoaderCircle, X, type LucideIcon } from "lucide-react";

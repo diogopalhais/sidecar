@@ -34,28 +34,28 @@ function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-/** The main Collie, from ~/projects/collie on main: the Toolbelt, hooks and status line use it. */
+/** The main Ward, from ~/projects/ward on main: the Toolbelt, hooks and status line use it. */
 const MAIN_PORT = 4317;
-/** A branch in progress, from the collie-dev worktree that scripts/dev.sh sets up. */
+/** A branch in progress, from the ward-dev worktree that scripts/dev.sh sets up. */
 const DEV_PORT = 4327;
 /** This server's port: the main one, unless scripts/dev.sh starts this as the dev server. */
-const PORT = Number(process.env.COLLIE_PORT) || MAIN_PORT;
+const PORT = Number(process.env.WARD_PORT) || MAIN_PORT;
 const IS_MAIN = PORT === MAIN_PORT;
 /** Where port 80 arrives (scripts/install-domain.sh). Only the main server opens it. */
-const DOOR_PORT = Number(process.env.COLLIE_DOOR_PORT) || (IS_MAIN ? 4318 : 0);
+const DOOR_PORT = Number(process.env.WARD_DOOR_PORT) || (IS_MAIN ? 4318 : 0);
 
 const NO_DEV_SERVER = [
   "HTTP/1.1 503 Service Unavailable",
   "Content-Type: text/plain; charset=utf-8",
   "Connection: close",
   "",
-  "No dev server is running for dev.collie.localhost.",
-  "Start one from ~/projects/collie with: scripts/dev.sh <branch>",
+  "No dev server is running for dev.ward.localhost.",
+  "Start one from ~/projects/ward with: scripts/dev.sh <branch>",
   "",
 ].join("\r\n");
 
 /**
- * Passes one connection on by the name it asks for: dev.collie.localhost to the dev
+ * Passes one connection on by the name it asks for: dev.ward.localhost to the dev
  * server, every other name to the main one. It reads the Host line of the first request
  * only: a browser never reuses a connection for another name.
  */
@@ -78,7 +78,7 @@ function route(client: net.Socket) {
 }
 
 /**
- * The door for http://collie.localhost and http://dev.collie.localhost. It needs a port
+ * The door for http://ward.localhost and http://dev.ward.localhost. It needs a port
  * of its own, because pf drops direct connections to the port it forwards to, and the
  * Toolbelt, hooks and status line use 4317.
  *
@@ -88,21 +88,21 @@ function route(client: net.Socket) {
  * the new route without a new door.
  */
 function openDoor() {
-  const shared = globalThis as { collieDoor?: net.Server; collieRoute?: (client: net.Socket) => void; collieRoutes?: boolean };
-  shared.collieRoute = route;
-  if (!DOOR_PORT || (shared.collieDoor && shared.collieRoutes)) return;
+  const shared = globalThis as { wardDoor?: net.Server; wardRoute?: (client: net.Socket) => void; wardRoutes?: boolean };
+  shared.wardRoute = route;
+  if (!DOOR_PORT || (shared.wardDoor && shared.wardRoutes)) return;
   // A door from before routing passes everything to 4317: close it and open one that routes.
-  shared.collieDoor?.close();
-  const door = net.createServer((client) => shared.collieRoute?.(client));
+  shared.wardDoor?.close();
+  const door = net.createServer((client) => shared.wardRoute?.(client));
   let tries = 0;
   door.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EADDRINUSE" && ++tries < 10) return void setTimeout(() => door.listen(DOOR_PORT, "127.0.0.1"), 200);
-    console.warn(`collie.localhost is off: port ${DOOR_PORT} is not free (${error.code}).`);
-    shared.collieDoor = undefined; // try again at the next restart
+    console.warn(`ward.localhost is off: port ${DOOR_PORT} is not free (${error.code}).`);
+    shared.wardDoor = undefined; // try again at the next restart
   });
   door.listen(DOOR_PORT, "127.0.0.1");
-  shared.collieDoor = door;
-  shared.collieRoutes = true;
+  shared.wardDoor = door;
+  shared.wardRoutes = true;
 }
 
 /** The branch this server runs, for the "dev" marker in the header. */
@@ -114,9 +114,9 @@ function currentBranch(root: string): Promise<string> {
 
 // Runs the watcher inside the dev server and streams snapshots to the window
 // with server-sent events. The Tauri app will host the same core later.
-function collie(): Plugin {
+function ward(): Plugin {
   return {
-    name: "collie-api",
+    name: "ward-api",
     configureServer(server) {
       const watcher = new Watcher();
       void loadSettings().then((settings) => watcher.setSound(settings.sound));
@@ -178,8 +178,8 @@ function collie(): Plugin {
         );
       });
 
-      // From bin/collie-hook and bin/collie-statusline. Answer at once; the
-      // scripts never wait for Collie.
+      // From bin/ward-hook and bin/ward-statusline. Answer at once; the
+      // scripts never wait for Ward.
       for (const [path, take] of [
         ["/api/hook", (body: unknown) => watcher.hook(body)],
         ["/api/statusline", (body: unknown) => watcher.statusLine(body)],
@@ -247,7 +247,7 @@ function collie(): Plugin {
           const url = String((body as { url?: unknown })?.url ?? "");
           if (!/^https?:\/\/[^\s]+$/.test(url)) {
             res.statusCode = 400;
-            return res.end("Only web links open from Collie.");
+            return res.end("Only web links open from Ward.");
           }
           execFile("open", [url], { timeout: 5000 }, (error) => {
             res.statusCode = error ? 500 : 204;
@@ -424,9 +424,9 @@ function collie(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), collie()],
+  plugins: [react(), tailwindcss(), ward()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // A fixed port: the Toolbelt, the hooks and the status line all look for 4317, so a busy
-  // port must fail, not move. scripts/dev.sh runs a second server on 4327 (COLLIE_PORT).
+  // port must fail, not move. scripts/dev.sh runs a second server on 4327 (WARD_PORT).
   server: { port: PORT, strictPort: true, host: "127.0.0.1" },
 });

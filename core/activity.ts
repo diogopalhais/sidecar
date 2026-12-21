@@ -89,7 +89,7 @@ export class Activity {
     this.tools.set(block.id, event);
     if (this.tools.size > 400) this.tools.delete(this.tools.keys().next().value!);
 
-    if (!this.turns.length) this.newTurn("(before the first prompt Collie saw)", time);
+    if (!this.turns.length) this.newTurn("(before the first prompt Ward saw)", time);
     const turn = this.turns.at(-1)!;
     turn.toolCount++;
     turn.tools.push(event);

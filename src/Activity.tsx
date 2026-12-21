@@ -52,7 +52,7 @@ export function ActivityPanel({
   waits: WaitRecord[];
   now: number;
 }) {
-  const [open, setOpen] = useOpen(`collie.activity.${sessionKey}`, false);
+  const [open, setOpen] = useOpen(`ward.activity.${sessionKey}`, false);
   const finished = activity.agents.filter((a) => a.status !== "running");
   const skills = Object.entries(activity.skills).sort((a, b) => b[1] - a[1]);
   const tools = Object.entries(activity.tools).sort((a, b) => b[1] - a[1]);

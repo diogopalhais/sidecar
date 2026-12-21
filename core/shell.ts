@@ -1,7 +1,7 @@
 // Changes a session makes through Bash. Claude Code tracks only its Edit and
 // Write tools, so a file a session changes with sed, a script or a heredoc
 // leaves no record. What the transcript does keep is each Bash command, where
-// it ran and when. Collie uses that: a repo the session's commands named,
+// it ran and when. Ward uses that: a repo the session's commands named,
 // and a file in it that changed while one of those commands ran.
 
 import { homedir } from "node:os";

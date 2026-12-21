@@ -83,7 +83,7 @@ export class Watcher {
   private repoCheckedAt = new Map<string, number>(); // project key → when its git state was last read
   private projectOf = new Map<string, { key: string; name: string; repo?: string }>();
   private dismissed = new Set<string>();
-  /** Sessions closed from Collie: their cards go when they end, with no Dismiss. */
+  /** Sessions closed from Ward: their cards go when they end, with no Dismiss. */
   private closing = new Set<string>();
   private timer?: NodeJS.Timeout;
   private busy = false;
@@ -123,7 +123,7 @@ export class Watcher {
       this.found = await this.services.scan();
       this.emit();
     } catch (error) {
-      console.error("[collie] service scan failed", error);
+      console.error("[ward] service scan failed", error);
     }
     clearTimeout(this.servicesTimer); // a stop can run a scan between two timed ones: keep one timer
     if (this.timer) this.servicesTimer = setTimeout(() => void this.scanServices(), 5000);
@@ -187,7 +187,7 @@ export class Watcher {
   /**
    * Closes an idle session when its work is done: runs /exit, which ends
    * Claude Code and leaves the tab at its shell. With background work running,
-   * Claude Code asks first, and Collie picks "Exit and stop tasks". Then it
+   * Claude Code asks first, and Ward picks "Exit and stop tasks". Then it
    * stops the services the session started that still run: stopping a task
    * does not always end a dev server's own children.
    */
@@ -236,7 +236,7 @@ export class Watcher {
   private actionable(key: string) {
     const s = this.tracked.get(key)?.session;
     if (!s) throw new Error("This session is no longer running.");
-    if (!canAct(s)) throw new Error("Collie can act only on sessions in iTerm or Rex.");
+    if (!canAct(s)) throw new Error("Ward can act only on sessions in iTerm or Rex.");
     return s;
   }
 
@@ -248,13 +248,13 @@ export class Watcher {
     }
   }
 
-  /** A Claude Code hook event, from bin/collie-hook. */
+  /** A Claude Code hook event, from bin/ward-hook. */
   hook(payload: unknown) {
     this.hooksSeen = true;
     if (this.hooks.event(payload)) void this.tick();
   }
 
-  /** The status line's JSON, from bin/collie-statusline. */
+  /** The status line's JSON, from bin/ward-statusline. */
   statusLine(payload: unknown) {
     if (this.hooks.status(payload)) void this.tick();
   }
@@ -303,7 +303,7 @@ export class Watcher {
     };
   }
 
-  /** Processes a service stop must never signal: Collie's own server and every live Claude Code session. */
+  /** Processes a service stop must never signal: Ward's own server and every live Claude Code session. */
   private protected() {
     const pids = new Set([process.pid, process.ppid]);
     for (const t of this.tracked.values()) if (t.session.pid > 0 && t.session.state !== "ended") pids.add(t.session.pid);
@@ -323,7 +323,7 @@ export class Watcher {
         const found = this.found.find((f) => f.id === id);
         if (!found) return; // already stopped
         if (found.starter.kind === "launchd") throw new Error(`${found.name}: launchd would start it again, so stop it with launchctl.`);
-        if (protect.has(found.pid)) throw new Error(`${found.name}: Collie will not stop itself or a Claude Code session.`);
+        if (protect.has(found.pid)) throw new Error(`${found.name}: Ward will not stop itself or a Claude Code session.`);
         await this.services.stop(id, found.claudePid, protect).catch((error: Error) => {
           if (error.message !== "It has already stopped.") throw new Error(`${found.name}: ${error.message}`);
         });
@@ -337,7 +337,7 @@ export class Watcher {
     }
   }
 
-  /** Adds what Collie knows about the session that started a service: its card, its title, whether it still runs. */
+  /** Adds what Ward knows about the session that started a service: its card, its title, whether it still runs. */
   private service({ claudePid, transcriptTitle, ...f }: FoundService): Service {
     const stoppable = f.starter.kind !== "launchd" && !this.protected().has(f.pid);
     if (f.starter.kind !== "agent") return { ...f, stoppable };
@@ -380,7 +380,7 @@ export class Watcher {
       this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
       this.emit();
     } catch (error) {
-      console.error("[collie] scan failed", error);
+      console.error("[ward] scan failed", error);
     } finally {
       this.busy = false;
     }
@@ -420,7 +420,7 @@ export class Watcher {
         continue; // being written
       }
       if (!entry.pid || !entry.sessionId || !entry.cwd) continue;
-      if (entry.cwd === SUMMARIZER_DIR) continue; // Collie's own summary call
+      if (entry.cwd === SUMMARIZER_DIR) continue; // Ward's own summary call
       if (!alive(entry.pid)) continue;
       const key = `${entry.pid}-${entry.startedAt}`;
       if (this.dismissed.has(key)) continue;
@@ -705,7 +705,7 @@ async function githubRepo(cwd: string) {
   }
 }
 
-/** Sessions Collie can type into: live, in a terminal pane it can reach. */
+/** Sessions Ward can type into: live, in a terminal pane it can reach. */
 export function canAct(s: Session) {
   return s.state !== "ended" && s.kind !== "bg" && (s.terminal === "iTerm" || s.terminal === "Rex");
 }

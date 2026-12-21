@@ -147,7 +147,7 @@ function StopButton(props: { ids: string[]; label: string; confirm: string; titl
     }).catch(() => undefined);
     setState("idle");
     if (!res?.ok) {
-      onError((res && (await res.text())) || "Could not reach the Collie server.");
+      onError((res && (await res.text())) || "Could not reach the Ward server.");
       setTimeout(() => onError(undefined), 8000);
     }
   }
@@ -179,7 +179,7 @@ function Who({ starter: st }: { starter: ServiceStarter }) {
       </p>
     );
   }
-  if (st.kind === "unknown") return <p className="text-muted-foreground">Started by something Collie cannot tell</p>;
+  if (st.kind === "unknown") return <p className="text-muted-foreground">Started by something Ward cannot tell</p>;
 
   const name = st.title ?? (st.sessionId ? `session ${st.sessionId.slice(0, 8)}` : "a session");
   return (

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openSession } from "./NewSession.tsx";
 
 const CARD = "li[id^='s-']";
-const NOTE = "collie:note";
+const NOTE = "ward:note";
 
 /** Shows a short note at the bottom of the window, from anywhere in the page. */
 export function note(text: string) {

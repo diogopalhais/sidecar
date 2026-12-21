@@ -1,5 +1,5 @@
 // A plan file lets a session show its steps when it has no task tools: a
-// markdown checklist at ~/.claude/collie/plans/<sessionId>.md, written by the
+// markdown checklist at ~/.claude/ward/plans/<sessionId>.md, written by the
 // session itself.
 //
 //   - [x] Spec and interview          done

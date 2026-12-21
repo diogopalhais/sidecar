@@ -20,7 +20,7 @@ export function changesSummary(files: FileChanges) {
  * Write tools, so a file changed through Bash is listed while it is uncommitted.
  */
 export function Changes({ session: s }: { session: Session }) {
-  const [open, setOpen] = useOpen(`collie.fold.files.${s.key}`, false);
+  const [open, setOpen] = useOpen(`ward.fold.files.${s.key}`, false);
   const files = s.files;
   if (!files?.edited.length) return null;
 

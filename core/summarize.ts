@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Proposal } from "./types.ts";
 import { DATA_DIR } from "./data-dir.ts";
 
-/** The folder the summary call runs in. Collie hides sessions from it. */
+/** The folder the summary call runs in. Ward hides sessions from it. */
 export const SUMMARIZER_DIR = join(DATA_DIR, "summarizer");
 const CACHE = join(DATA_DIR, "summaries.json");
 const KEEP = 200; // cached summaries
@@ -66,7 +66,7 @@ export class Summarizer {
       this.onChange();
     } catch (error) {
       this.failed.set(job.hash, Date.now() + RETRY_AFTER);
-      console.warn(`[collie] summary failed: ${(error as Error).message}`);
+      console.warn(`[ward] summary failed: ${(error as Error).message}`);
     } finally {
       this.running = false;
       void this.next();

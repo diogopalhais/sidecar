@@ -1,7 +1,7 @@
 /*
- * Collie tokens, in the shadcn convention that Neon UI components expect
+ * Ward tokens, in the shadcn convention that Neon UI components expect
  * (--background, --foreground, --primary …), so components copied from Neon UI
- * or shadcn pick up Collie's colours without edits.
+ * or shadcn pick up Ward's colours without edits.
  *
  * Greys carry a little of the accent's hue (250). One accent (blue, --primary).
  * Status colours are only for status. Dark mode is the .dark class on <html>,

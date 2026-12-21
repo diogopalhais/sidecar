@@ -52,7 +52,7 @@ export function JobPanel({ session: s, now }: { session: Session; now: number })
 }
 
 function JobHistory({ sessionKey, job }: { sessionKey: string; job: Job }) {
-  const [open, setOpen] = useOpen(`collie.fold.job.${sessionKey}`, false);
+  const [open, setOpen] = useOpen(`ward.fold.job.${sessionKey}`, false);
   if (job.timeline.length < 2) return null;
   return (
     <ChainOfThought open={open} onOpenChange={setOpen} className="mt-2">

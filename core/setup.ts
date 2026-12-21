@@ -1,5 +1,5 @@
 // The files and settings that shape what Claude Code does in a run, and the
-// skills it can use, for Collie's Setup and Skills lists. Each entry gets an
+// skills it can use, for Ward's Setup and Skills lists. Each entry gets an
 // id; the open endpoint accepts only ids from the last list, so the page can
 // never ask the server to open any other path.
 

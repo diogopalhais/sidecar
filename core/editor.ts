@@ -1,4 +1,4 @@
-// Opens a file from the Setup or Skills list in the editor picked in Collie's
+// Opens a file from the Setup or Skills list in the editor picked in Ward's
 // settings ("editor"). The setting holds an app's bundle id, "system" for the
 // Mac's default app for that file type, or, from older settings, a command.
 // Apps open with `open -b`, so an editor works without its command on the PATH.

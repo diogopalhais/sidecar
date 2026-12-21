@@ -2,7 +2,7 @@ import { Bot, ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, Serv
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Project, PullRequest, PullRequests, Service, Session, SessionState } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
-import { Collie } from "@/components/collie/collie";
+import { Ward, setWardFavicon, type WardMood } from "@/components/ward/ward";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { StatusBadge } from "@/components/status-badge/status-badge";
 import { ToolCallChip } from "@/components/tool-call-chip/tool-call-chip";
@@ -36,14 +36,16 @@ export function App() {
   const keys = useShortcuts();
   useOutsideLinks();
   const [starting, setStarting] = useState(false);
+  const mood: WardMood = waiting > 0 ? "alert" : count("working") === 0 ? "sleep" : "watch";
+  useEffect(() => setWardFavicon(mood), [mood]);
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="-my-1 -ml-1 flex shrink-0 items-center gap-1 text-[13px] font-semibold">
-          <Collie size={24} mood={waiting > 0 ? "alert" : count("working") === 0 ? "sleep" : "watch"} className="text-foreground" />
-          Collie
+          <Ward size={24} mood={mood} />
+          Ward
           <DevMarker />
         </h1>
         <p aria-live="polite" className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-subtle-foreground tabular-nums">
@@ -76,14 +78,14 @@ export function App() {
 
       {connection === "lost" && (
         <p role="status" className="mx-4 mt-3 rounded-md bg-status-waiting-surface px-3 py-2 text-[12px] text-status-waiting-foreground">
-          Lost the connection to the Collie server. Retrying…
+          Lost the connection to the Ward server. Retrying…
         </p>
       )}
 
       <main className="flex-1 px-2 pb-6">
         {snapshot && sessions.length === 0 && (
           <div className="px-2 py-16 text-center">
-            <Collie size={40} mood="sleep" className="mx-auto mb-3 text-subtle-foreground" />
+            <Ward size={48} mood="sleep" className="mx-auto mb-3" />
             <p className="font-medium">No Claude Code sessions running</p>
             <p className="mt-1 text-subtle-foreground">Start claude in a terminal and it appears here. Quiet for now.</p>
           </div>
@@ -116,7 +118,7 @@ export function App() {
 }
 
 /**
- * Says when this page comes from the dev server (dev.collie.localhost, a branch in
+ * Says when this page comes from the dev server (dev.ward.localhost, a branch in
  * progress) and not the main one, with the branch, so the two are never mixed up.
  */
 function DevMarker() {
@@ -132,12 +134,12 @@ function DevMarker() {
     return () => removeEventListener("focus", check);
   }, []);
   useEffect(() => {
-    document.title = branch ? `Collie dev · ${branch}` : "Collie";
+    document.title = branch ? `Ward dev · ${branch}` : "Ward";
   }, [branch]);
   if (!branch) return null;
   return (
     <span
-      title={`The dev server: branch ${branch}, from the collie-dev worktree. The main Collie is at collie.localhost.`}
+      title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
       className="ml-1.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] font-normal text-primary"
     >
       <span className="shrink-0">dev</span>
@@ -212,8 +214,8 @@ function projectServices(project: Project, sessions: Session[], services: Servic
  */
 function ProjectSection(props: { project: Project; rows: Session[]; prs: PullRequests; services: Service[]; now: number }) {
   const { project, rows, prs, services, now } = props;
-  const [open, setOpen] = useOpen(`collie.project.${project.key}`, true);
-  const [stored, setTab] = useStored<ProjectTab>(`collie.project.tab.${project.key}`, "agents", PROJECT_TABS);
+  const [open, setOpen] = useOpen(`ward.project.${project.key}`, true);
+  const [stored, setTab] = useStored<ProjectTab>(`ward.project.tab.${project.key}`, "agents", PROJECT_TABS);
   const family = useContext(Family);
   const all = rows.flatMap((s) => withChildren(s, family));
   const waiting = all.filter((s) => s.state === "waiting").length;
@@ -226,7 +228,7 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
   const isQuiet = (s: Session) => s.state === "idle" && now - s.stateSince > QUIET_AFTER && withChildren(s, family).length === 1;
   const active = rows.filter((s) => !isQuiet(s));
   const quiet = rows.filter(isQuiet);
-  const [quietOpen, setQuietOpen] = useOpen(`collie.fold.quiet.${project.key}`, false);
+  const [quietOpen, setQuietOpen] = useOpen(`ward.fold.quiet.${project.key}`, false);
 
   const tabs: ProjectTab[] = ["agents", ...(hasRepoTab(project) ? (["repo"] as const) : []), ...(mine.length ? (["services"] as const) : [])];
   const tab = tabs.includes(stored) ? stored : "agents";
@@ -439,7 +441,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
   const children = family.get(s.key) ?? [];
   const [replying, setReplying] = useState(false);
   // Folded, a card keeps its title, status, summary and an open prompt's choices.
-  const [open, setOpen] = useOpen(`collie.card.${s.key}`, true);
+  const [open, setOpen] = useOpen(`ward.card.${s.key}`, true);
   const bodyId = `s-body-${s.key}`;
 
   // A "Needs you" chip for this session, or for one started inside it, unfolds the card.
@@ -466,7 +468,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
     setError(undefined);
     if (demo) return;
     const res = await fetch(`/api/jump?key=${encodeURIComponent(s.key)}`, { method: "POST" }).catch(() => undefined);
-    if (!res?.ok) fail((res ? await res.text() : "") || "Could not reach the Collie server.");
+    if (!res?.ok) fail((res ? await res.text() : "") || "Could not reach the Ward server.");
   }
 
   return (
@@ -582,7 +584,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           <div id={bodyId}>
             {s.waiting?.kind === "job" && (
               <p
-                title={`${s.waiting.text}\n\nCollie cannot answer background jobs: answer it where you run your background jobs in Claude Code.`}
+                title={`${s.waiting.text}\n\nWard cannot answer background jobs: answer it where you run your background jobs in Claude Code.`}
                 className="mt-1 line-clamp-2 text-[12px] leading-[18px] text-foreground"
               >
                 {s.waiting.text}

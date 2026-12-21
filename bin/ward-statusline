@@ -1,6 +1,6 @@
 #!/bin/sh
 # Claude Code status line: sends the session's cost and context use to
-# Collie in the background, then prints a short line for the terminal:
+# Ward in the background, then prints a short line for the terminal:
 #   Opus 5.5 · 42% context · $1.23
 input=$(cat)
 printf '%s' "$input" | curl -s -m 1 -X POST -H 'Content-Type: application/json' --data-binary @- \

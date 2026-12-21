@@ -1,101 +1,18 @@
-// Collie's landing page: the collie logo, the live demo and the copy button.
+// Ward's landing page: the live demo, with the logo's mood, and the copy button.
 // No build step: this file and vendor/hashvatar.js are served as they are.
 import { renderHashvatar } from "./vendor/hashvatar.js";
 
 const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => reduceQuery.matches;
 
-/* ---------- Collie: the app's logo (src/components/collie), in plain JS ---------- */
+/* ---------- Ward: the app's logo (src/components/ward) ---------- */
 
-// Opacity per character: dark fur, the folded ear tips, the white blaze and ruff. "_" is an open eye.
-const ALPHA = { "#": 0.92, "+": 0.62, ".": 0.3 };
-const FACE = ["  ###..###  ", "   ##..##   ", "   #....#   ", "    ....    ", "    .##.    ", " ..      .. ", "............"];
-const EYES_OPEN = " ##_#..#_## ";
-const EYES_SHUT = " ####..#### ";
-const SPRITES = {
-  watch: [" +        + ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_OPEN, ...FACE],
-  blink: [" +        + ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_SHUT, ...FACE],
-  alert: ["  #      #  ", "  ##    ##  ", " ####  #### ", " ####..#### ", EYES_OPEN, ...FACE],
-  sleep: ["            ", " +        + ", " ###    ### ", " ####..#### ", EYES_SHUT, ...FACE],
-};
-const GRID = 12;
-
-function drawCollie(ctx, size, cell, rows, [r, g, b]) {
-  ctx.clearRect(0, 0, size, size);
-  const offset = Math.round((size - GRID * cell) / 2);
-  rows.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      const alpha = ALPHA[row[x]];
-      if (!alpha) continue;
-      ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
-      ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
-    }
-  });
-}
-
-/** Any CSS colour (the theme uses oklch) as RGB: paint one pixel with it and read it back. */
-function rgbOf(el) {
-  const probe = document.createElement("canvas");
-  probe.width = probe.height = 1;
-  const ctx = probe.getContext("2d", { willReadFrequently: true });
-  ctx.fillStyle = getComputedStyle(el).color;
-  ctx.fillRect(0, 0, 1, 1);
-  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-  return [r, g, b];
-}
-
-/** Every canvas.collie on the page, by element. Each has a mood: watch, alert or sleep. */
-const collies = new Map();
-
-function paintCollie(c) {
-  drawCollie(c.ctx, c.size, c.cell, SPRITES[c.shut ? "blink" : c.mood], c.color);
-}
-
-/** Changes a collie's mood, such as alert while the demo session waits. */
-function setMood(canvas, mood) {
-  const c = collies.get(canvas);
-  if (!c || c.mood === mood) return;
-  c.mood = mood;
-  paintCollie(c);
-}
-
-function startCollies() {
-  for (const canvas of document.querySelectorAll("canvas.collie")) {
-    const size = Number(canvas.dataset.size || 24);
-    const scale = Math.max(2, devicePixelRatio || 1);
-    canvas.width = canvas.height = size * scale;
-    canvas.style.width = canvas.style.height = `${size}px`;
-    const ctx = canvas.getContext("2d");
-    ctx.scale(scale, scale);
-    const c = { ctx, size, cell: Math.max(1, Math.floor(size / GRID)), color: rgbOf(canvas), mood: canvas.dataset.mood || "watch", shut: false };
-    collies.set(canvas, c);
-    paintCollie(c);
-  }
-
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =>
-    requestAnimationFrame(() => {
-      for (const [canvas, c] of collies) {
-        c.color = rgbOf(canvas);
-        paintCollie(c);
-      }
-    }),
-  );
-
-  // Watching collies blink now and then. An alert one stares, a sleeping one is shut.
-  setInterval(() => {
-    if (reduced()) return;
-    const watching = [...collies.values()].filter((c) => c.mood === "watch");
-    for (const c of watching) {
-      c.shut = true;
-      paintCollie(c);
-    }
-    setTimeout(() => {
-      for (const c of watching) {
-        c.shut = false;
-        paintCollie(c);
-      }
-    }, 140);
-  }, 4800);
+// The head of a pixel-art ward. Each img.ward names its size in data-size (16, 24
+// or 48), and its mood picks the picture: watch, alert (a session waits) or sleep.
+function setMood(img, mood) {
+  if (!img) return;
+  const src = `images/ward-crest-${img.dataset.size}-${mood}.png`;
+  if (img.getAttribute("src") !== src) img.setAttribute("src", src);
 }
 
 /* ---------- The terminal: the session you work in ---------- */
@@ -134,7 +51,7 @@ function startTerminal() {
   tick();
 }
 
-/* ---------- The panel: Collie beside the terminal ---------- */
+/* ---------- The panel: Ward beside the terminal ---------- */
 
 const SESSIONS = [
   {
@@ -202,7 +119,7 @@ function startPanel() {
   const cardsEl = document.getElementById("cards");
   const strip = document.getElementById("strip");
   const counts = document.getElementById("counts");
-  const panelCollie = document.getElementById("panel-collie");
+  const panelWard = document.getElementById("panel-ward");
   if (!cardsEl) return;
 
   const stripInner = el("div");
@@ -296,8 +213,8 @@ function startPanel() {
     const waiting = n("waiting");
     counts.innerHTML =
       (waiting ? `<span class="w">${waiting} waiting</span> · ` : "") + `${n("working")} working · ${n("idle")} idle`;
-    // The panel's collie puts its ears up while a session waits.
-    setMood(panelCollie, waiting ? "alert" : "watch");
+    // The panel's ward glows while a session waits.
+    setMood(panelWard, waiting ? "alert" : "watch");
 
     // The "Needs you" strip.
     const waitingCards = all.filter((c) => c.status?.state === "waiting");
@@ -351,7 +268,7 @@ function startPanel() {
     }
   }, 2600);
 
-  // The story: one session asks, you answer, then the other asks. It waits for you, as Collie does.
+  // The story: one session asks, you answer, then the other asks. It waits for you, as Ward does.
   const ORDER = ["deploy", "notes"];
   let turn = 0;
 
@@ -421,7 +338,6 @@ function startCopy() {
   }
 }
 
-startCollies();
 startTerminal();
 startPanel();
 startCopy();

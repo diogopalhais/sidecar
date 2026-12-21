@@ -1,6 +1,6 @@
 #!/bin/sh
-# Claude Code hook: sends the event's JSON to Collie and exits at once.
-# It never blocks or fails the session: with Collie closed, curl fails in a
+# Claude Code hook: sends the event's JSON to Ward and exits at once.
+# It never blocks or fails the session: with Ward closed, curl fails in a
 # few milliseconds and the script still exits 0, with no output.
 curl -s -m 1 -X POST -H 'Content-Type: application/json' --data-binary @- \
   http://127.0.0.1:4317/api/hook >/dev/null 2>&1

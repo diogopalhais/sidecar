@@ -1,4 +1,4 @@
-// Pull requests and CI for the projects Collie shows, from GitHub through
+// Pull requests and CI for the projects Ward shows, from GitHub through
 // `gh`: in each project's repo, the PRs where your review is requested, your
 // own open PRs with their review and check state, and the checks on the
 // default branch. One GraphQL query every 3 minutes, when the set of repos

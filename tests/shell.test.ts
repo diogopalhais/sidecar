@@ -41,7 +41,7 @@ test("a time counts when it falls inside a run, with slack; an open run lasts un
 
 test("file changes: Bash edits and commits in a linked repo, and Edit paths through a symlink", async () => {
   const { fileChanges } = await import("../core/files.ts");
-  const base = await realpath(await mkdtemp(join(tmpdir(), "collie-files-")));
+  const base = await realpath(await mkdtemp(join(tmpdir(), "ward-files-")));
   const git = (cwd: string, ...args: string[]) =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe" });
   const remote = join(base, "remote.git");

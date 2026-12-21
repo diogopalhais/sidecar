@@ -1,11 +1,11 @@
-// Items Claude reports with the Collie MCP tool (bin/collie-mcp.mjs). The
+// Items Claude reports with the Ward MCP tool (bin/ward-mcp.mjs). The
 // tool only answers "Reported"; the items are read back from the transcript,
 // so they need no other store and follow the session they were made in.
 
 import type { Report, ReportKind } from "./types.ts";
 
 /** The report tool's name, then its name from before the rename, so older transcripts still show their reports. */
-export const REPORT_TOOLS = ["mcp__collie__report", "mcp__sidecar__report"];
+export const REPORT_TOOLS = ["mcp__ward__report", "mcp__collie__report", "mcp__sidecar__report"];
 export const REPORT_KINDS: ReportKind[] = ["issue", "diversion", "insight", "follow_up", "decision", "risk", "milestone"];
 const CAUSES = new Set(["user", "claude", "external"]);
 

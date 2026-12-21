@@ -4,27 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>Collie: the control panel for Claude Code</title>
+    <title>Ward: the control panel for Claude Code</title>
     <meta
       name="description"
-      content="Collie is the control panel for Claude Code on your Mac: where every session stands, how the day is going across all of them, and which ones wait on you. Free and open source."
+      content="Ward is the control panel for Claude Code on your Mac: where every session stands, how the day is going across all of them, and which ones wait on you. Free and open source."
     />
-    <meta property="og:title" content="Collie: the control panel for Claude Code" />
+    <meta property="og:title" content="Ward: the control panel for Claude Code" />
     <meta
       property="og:description"
       content="A window beside your terminal that shows where every Claude Code session stands, the day's totals and limits, and the sessions that wait on you."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://diogopalhais.xyz/collie/" />
-    <meta property="og:image" content="https://diogopalhais.xyz/collie/images/screenshot-dark.png" />
+    <meta property="og:url" content="https://diogopalhais.xyz/ward/" />
+    <meta property="og:image" content="https://diogopalhais.xyz/ward/images/screenshot-dark.png" />
     <meta property="og:image:width" content="2400" />
     <meta property="og:image:height" content="1640" />
-    <meta property="og:image:alt" content="Collie with sample sessions in three project columns, the waiting ones in amber." />
+    <meta property="og:image:alt" content="Ward with sample sessions in three project columns, the waiting ones in amber." />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="canonical" href="https://diogopalhais.xyz/collie/" />
+    <link rel="canonical" href="https://diogopalhais.xyz/ward/" />
     <meta name="theme-color" content="#f8f9fb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="images/ward-crest-32-watch.png" type="image/png" />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="main.js"></script>
   </head>
@@ -32,14 +32,14 @@
     <a class="skip" href="#main">Skip to content</a>
 
     <header class="nav wrap">
-      <a class="brand" href="#" aria-label="Collie, top of page">
-        <canvas class="collie" data-size="24" aria-hidden="true"></canvas>
-        <span>Collie</span>
+      <a class="brand" href="#" aria-label="Ward, top of page">
+        <img class="ward" src="images/ward-crest-24-watch.png" data-size="24" width="24" height="24" alt="" />
+        <span>Ward</span>
       </a>
       <nav aria-label="Page">
         <a href="#features">Features</a>
         <a href="#install">Install</a>
-        <a class="btn btn-ghost btn-icon-left" href="https://github.com/diogopalhais/collie">
+        <a class="btn btn-ghost btn-icon-left" href="https://github.com/diogopalhais/ward">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
           GitHub
         </a>
@@ -52,18 +52,18 @@
         <p class="eyebrow"><span>For Claude Code on macOS</span> · <span>Free and open source</span></p>
         <h1>Every session, the whole day, and <span class="needs">what needs you</span>.</h1>
         <p class="lead">
-          Collie is the control panel for Claude Code on your Mac. It sits beside your terminal and shows where every
+          Ward is the control panel for Claude Code on your Mac. It sits beside your terminal and shows where every
           session stands, how the day is going across all of them, and which ones wait on you. Act on any of them from
           the same window.
         </p>
         <div class="cta">
-          <a class="btn btn-primary" href="#install">Install Collie</a>
+          <a class="btn btn-primary" href="#install">Install Ward</a>
           <a class="btn btn-ghost" href="#demo">See it work</a>
         </div>
       </section>
 
-      <!-- Live demo: a terminal, and Collie beside it -->
-      <section id="demo" class="demo wrap" aria-label="A working example of Collie">
+      <!-- Live demo: a terminal, and Ward beside it -->
+      <section id="demo" class="demo wrap" aria-label="A working example of Ward">
         <div class="desk">
           <div class="terminal" aria-hidden="true">
             <div class="term-bar">
@@ -79,7 +79,7 @@
 
           <div class="panel" id="panel">
             <div class="panel-head">
-              <span class="panel-brand"><canvas class="collie" id="panel-collie" data-size="18" aria-hidden="true"></canvas>Collie</span>
+              <span class="panel-brand"><img class="ward" id="panel-ward" src="images/ward-crest-16-watch.png" data-size="16" width="16" height="16" alt="" />Ward</span>
               <span class="panel-counts mono" id="counts" aria-live="polite"></span>
             </div>
             <div class="needs-strip" id="strip" aria-label="Sessions that need you"></div>
@@ -87,7 +87,7 @@
           </div>
         </div>
         <p class="demo-note" id="demo-note">
-          You work in the <span class="mono">api</span> tab. The sessions in the other tabs keep going, and Collie
+          You work in the <span class="mono">api</span> tab. The sessions in the other tabs keep going, and Ward
           shows them. When one stops to ask, answer it here.
         </p>
       </section>
@@ -97,7 +97,7 @@
         <div class="section-head">
           <h2>Each session, everything at once, and what needs you</h2>
           <p>
-            Collie reads what Claude Code already writes on your Mac. It lists your sessions with no setup, and shows
+            Ward reads what Claude Code already writes on your Mac. It lists your sessions with no setup, and shows
             more once you connect its hooks.
           </p>
         </div>
@@ -150,7 +150,7 @@
       <section class="section wrap split">
         <div class="section-head">
           <h2>Works from the keyboard</h2>
-          <p>Move to the session that waits and answer it without the mouse. Press <kbd>?</kbd> in Collie for the full list.</p>
+          <p>Move to the session that waits and answer it without the mouse. Press <kbd>?</kbd> in Ward for the full list.</p>
         </div>
         <dl class="keys">
           <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between sessions</dd></div>
@@ -174,10 +174,10 @@
               height="1640"
               loading="lazy"
               decoding="async"
-              alt="Collie with sample sessions in three project columns. Sessions that wait on a permission prompt are amber, with Yes and No buttons, and a strip at the top lists them."
+              alt="Ward with sample sessions in three project columns. Sessions that wait on a permission prompt are amber, with Yes and No buttons, and a strip at the top lists them."
             />
           </picture>
-          <figcaption>Collie’s demo mode, with sample sessions in three projects. Open it yourself at <span class="mono">/?demo</span>.</figcaption>
+          <figcaption>Ward’s demo mode, with sample sessions in three projects. Open it yourself at <span class="mono">/?demo</span>.</figcaption>
         </figure>
       </section>
 
@@ -216,7 +216,7 @@
           <div>
             <h2>Everything stays on your Mac</h2>
             <p>
-              Collie runs a small local server and reads the files Claude Code writes. It has no account and sends no
+              Ward runs a small local server and reads the files Claude Code writes. It has no account and sends no
               analytics. It asks GitHub for repo data through <span class="mono">gh</span>, and Claude Haiku for short
               summaries through <span class="mono">claude</span>.
             </p>
@@ -226,8 +226,8 @@
 
       <!-- Install -->
       <section id="install" class="section wrap install">
-        <canvas class="collie" data-size="72" aria-hidden="true"></canvas>
-        <h2>Install Collie</h2>
+        <img class="ward ward-full" src="images/ward.png" width="105" height="140" alt="" />
+        <h2>Install Ward</h2>
         <p>macOS, with Node.js 20.19 or later and pnpm. Actions work in iTerm and Rex.</p>
 
         <div class="code">
@@ -238,8 +238,8 @@
               <span>Copy</span>
             </button>
           </div>
-<pre id="install-cmd"><code>git clone https://github.com/diogopalhais/collie.git ~/collie
-cd ~/collie
+<pre id="install-cmd"><code>git clone https://github.com/diogopalhais/ward.git ~/ward
+cd ~/ward
 pnpm install
 pnpm dev</code></pre>
         </div>
@@ -248,18 +248,18 @@ pnpm dev</code></pre>
           <li>Open <span class="mono">127.0.0.1:4317</span>. Your sessions show with no other setup.</li>
           <li>
             Connect the hooks, status line and report tool to see prompts, cost and reports.
-            <a href="https://github.com/diogopalhais/collie/blob/main/docs/setup.md">Connect Claude Code</a>
+            <a href="https://github.com/diogopalhais/ward/blob/main/docs/setup.md">Connect Claude Code</a>
           </li>
-          <li>Run <span class="mono">scripts/install.sh</span> to start Collie at login and add it to iTerm’s Toolbelt.</li>
+          <li>Run <span class="mono">scripts/install.sh</span> to start Ward at login and add it to iTerm’s Toolbelt.</li>
         </ol>
       </section>
     </main>
 
     <footer class="wrap footer-wrap">
       <div class="footer">
-      <span class="brand small"><canvas class="collie" data-size="18" aria-hidden="true"></canvas>Collie</span>
+      <span class="brand small"><img class="ward" src="images/ward-crest-16-watch.png" data-size="16" width="16" height="16" alt="" />Ward</span>
       <span>MIT licence. Not made by or affiliated with Anthropic.</span>
-        <a href="https://github.com/diogopalhais/collie">Source on GitHub</a>
+        <a href="https://github.com/diogopalhais/ward">Source on GitHub</a>
       </div>
     </footer>
   </body>

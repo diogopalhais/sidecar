@@ -14,7 +14,7 @@ type Part = (typeof PARTS)[number];
 
 /** Everything that is not about one session or project: totals, insights and scheduled prompts. */
 export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: number; demo: boolean }) {
-  const [open, setOpen] = useStored<Part>("collie.global.open", "none", PARTS);
+  const [open, setOpen] = useStored<Part>("ward.global.open", "none", PARTS);
   const { sessions } = snapshot;
   usePrRefresh(demo);
   const setup = useSetup(demo);
@@ -257,7 +257,7 @@ function PartButton(props: {
 
 function Insights({ items }: { items: { report: Report; session: Session }[] }) {
   if (!items.length) {
-    return <Empty>Insights that sessions report with the Collie tool show here.</Empty>;
+    return <Empty>Insights that sessions report with the Ward tool show here.</Empty>;
   }
   return (
     <ul className="flex flex-col gap-2 pl-1">

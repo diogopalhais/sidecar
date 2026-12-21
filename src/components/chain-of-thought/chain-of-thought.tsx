@@ -1,6 +1,6 @@
 // From Neon UI (ui.neon.com, MIT), itself inspired by Chain of Thought in
-// Vercel's AI Elements. Changed for Collie: Lucide icon, no shimmer, no search
-// results or images, Collie's greys so pending steps stay readable (4.5:1),
+// Vercel's AI Elements. Changed for Ward: Lucide icon, no shimmer, no search
+// results or images, Ward's greys so pending steps stay readable (4.5:1),
 // and 12px labels to match the rows.
 
 import { Collapsible } from "@base-ui/react/collapsible";

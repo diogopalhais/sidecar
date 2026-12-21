@@ -16,7 +16,7 @@ export async function act(key: string, body: object): Promise<string | undefined
     body: JSON.stringify(body),
   }).catch(() => undefined);
   if (res?.ok) return undefined;
-  return (res && (await res.text())) || "Could not reach the Collie server.";
+  return (res && (await res.text())) || "Could not reach the Ward server.";
 }
 
 const FREE_TEXT = /^(type something|chat about this|other\b)/i;

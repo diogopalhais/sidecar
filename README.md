@@ -1,21 +1,21 @@
-# Collie
+# Ward
 
-<a href="LICENSE"><img alt="License" src="https://shieldcn.dev/github/license/diogopalhais/collie.svg?variant=secondary&mode=dark"></a> <a href="https://github.com/diogopalhais/collie/commits/main"><img alt="Last commit" src="https://shieldcn.dev/github/last-commit/diogopalhais/collie.svg?variant=secondary&mode=dark"></a> <a href="https://docs.claude.com/en/docs/claude-code/overview"><img alt="For Claude Code" src="https://shieldcn.dev/badge/Claude%20Code-companion.svg?variant=branded&brand=claude&mode=dark"></a>
+<a href="LICENSE"><img alt="License" src="https://shieldcn.dev/github/license/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://github.com/diogopalhais/ward/commits/main"><img alt="Last commit" src="https://shieldcn.dev/github/last-commit/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://docs.claude.com/en/docs/claude-code/overview"><img alt="For Claude Code" src="https://shieldcn.dev/badge/Claude%20Code-companion.svg?variant=branded&brand=claude&mode=dark"></a>
 
 The control panel for Claude Code on your Mac. It sits beside your terminal and shows where every session stands, how the day is going across all of them, and which ones wait on you. You act on any of them from the same window.
 
-**Website:** [diogopalhais.xyz/collie](https://diogopalhais.xyz/collie/), with a live demo.
+**Website:** [diogopalhais.xyz/ward](https://diogopalhais.xyz/ward/), with a live demo.
 
-<a href="https://diogopalhais.xyz/collie/"><img alt="Collie's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Collie panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png"></a>
+<a href="https://diogopalhais.xyz/ward/"><img alt="Ward's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Ward panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png"></a>
 
 ## Features
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
-  <img alt="Collie with sample sessions: three projects in columns, sessions waiting on a permission prompt highlighted in amber with Yes and No buttons, and a strip of the sessions that need you at the top" src="docs/images/screenshot-light.png">
+  <img alt="Ward with sample sessions: three projects in columns, sessions waiting on a permission prompt highlighted in amber with Yes and No buttons, and a strip of the sessions that need you at the top" src="docs/images/screenshot-light.png">
 </picture>
 
-Collie does three jobs: it shows the state of each session, it shows the state of everything at once, and it lets you act without looking for the right terminal tab.
+Ward does three jobs: it shows the state of each session, it shows the state of everything at once, and it lets you act without looking for the right terminal tab.
 
 ### Each session
 
@@ -35,7 +35,7 @@ Collie does three jobs: it shows the state of each session, it shows the state o
 
 ### What needs you
 
-- A session that waits on you turns amber where it is, plays a sound and joins the **Needs you** strip at the top. The logo puts its ears up while anything waits, and sleeps when all is quiet.
+- A session that waits on you turns amber where it is, plays a sound and joins the **Needs you** strip at the top. The logo’s eye glows orange while anything waits, and closes when all is quiet.
 
 ### Act from the window
 
@@ -44,69 +44,69 @@ Collie does three jobs: it shows the state of each session, it shows the state o
 - **Start:** a new iTerm tab running `claude` in any project or recent folder. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
 - **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
 
-Everything stays on your Mac. Collie asks GitHub for repo data through `gh`, and Claude Haiku for the Ok summaries through `claude`.
+Everything stays on your Mac. Ward asks GitHub for repo data through `gh`, and Claude Haiku for the Ok summaries through `claude`.
 
 ## Install
 
-Collie runs on macOS. It needs Node.js 20.19 or later and pnpm. Actions work in [iTerm](https://iterm2.com) and Rex.
+Ward runs on macOS. It needs Node.js 20.19 or later and pnpm. Actions work in [iTerm](https://iterm2.com) and Rex.
 
 ```bash
-git clone https://github.com/diogopalhais/collie.git ~/collie
-cd ~/collie
+git clone https://github.com/diogopalhais/ward.git ~/ward
+cd ~/ward
 pnpm install
 pnpm dev
 ```
 
 Open <http://127.0.0.1:4317>. Open <http://127.0.0.1:4317/?demo> to see every state with sample sessions.
 
-Collie lists your sessions with no other setup. Hooks, a status line and a report tool add prompt details, cost and what Claude reports: see [Connect Claude Code](docs/setup.md).
+Ward lists your sessions with no other setup. Hooks, a status line and a report tool add prompt details, cost and what Claude reports: see [Connect Claude Code](docs/setup.md).
 
 ## Keep it beside your terminal
 
 ```bash
-scripts/install.sh              # start Collie at login and add it to iTerm's Toolbelt
+scripts/install.sh              # start Ward at login and add it to iTerm's Toolbelt
 scripts/install.sh --uninstall  # remove both
 ```
 
-- A login agent starts the server at login and restarts it if it stops. Its log is `~/Library/Logs/collie.log`. While it runs, `pnpm dev` stops with "Found another Vite dev process", because the server is already running.
-- An iTerm script adds Collie to the Toolbelt each time iTerm starts, and opens the Toolbelt in each window. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Collie** once.
+- A login agent starts the server at login and restarts it if it stops. Its log is `~/Library/Logs/ward.log`. While it runs, `pnpm dev` stops with "Found another Vite dev process", because the server is already running.
+- An iTerm script adds Ward to the Toolbelt each time iTerm starts, and opens the Toolbelt in each window. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Ward** once.
 - Run the script again after you move the folder or change Node.
 
 ## Open it by name
 
-<http://collie.localhost:4317> works with no setup: macOS sends every `*.localhost` name to 127.0.0.1.
+<http://ward.localhost:4317> works with no setup: macOS sends every `*.localhost` name to 127.0.0.1.
 
 ```bash
-scripts/install-domain.sh              # serve it at http://collie.localhost, with no port (asks for your password)
+scripts/install-domain.sh              # serve it at http://ward.localhost, with no port (asks for your password)
 scripts/install-domain.sh --uninstall  # remove the forward
 ```
 
-Only a root process can listen on port 80, so the script adds a packet filter (pf) rule that forwards loopback port 80 to 4318, and a launch daemon that loads the rule at every boot. Collie passes 4318 on to 4317. The forward needs a port of its own, because pf drops direct connections to the port it forwards to. It leaves `/etc/pf.conf` as it is. Every connection to port 80 on this Mac, plain `http://localhost/` included, then reaches Collie.
+Only a root process can listen on port 80, so the script adds a packet filter (pf) rule that forwards loopback port 80 to 4318, and a launch daemon that loads the rule at every boot. Ward passes 4318 on to 4317. The forward needs a port of its own, because pf drops direct connections to the port it forwards to. It leaves `/etc/pf.conf` as it is. Every connection to port 80 on this Mac, plain `http://localhost/` included, then reaches Ward.
 
 ## Development
 
 ```bash
 pnpm test        # unit tests
 pnpm typecheck
-pnpm probe       # print what Collie sees, then exit
+pnpm probe       # print what Ward sees, then exit
 ```
 
 ### Use a branch beside main
 
-The Collie you use every day runs from this folder, on main. A branch runs beside it from a second folder, a git worktree, so work in progress is usable without putting it on main:
+The Ward you use every day runs from this folder, on main. A branch runs beside it from a second folder, a git worktree, so work in progress is usable without putting it on main:
 
 | Address | Folder | Port |
 |---|---|---|
-| http://collie.localhost | `~/projects/collie`, on main | 4317 |
-| http://dev.collie.localhost | `~/projects/collie-dev`, on a branch | 4327 |
+| http://ward.localhost | `~/projects/ward`, on main | 4317 |
+| http://dev.ward.localhost | `~/projects/ward-dev`, on a branch | 4327 |
 
 ```bash
-scripts/dev.sh my-branch   # check out my-branch in ../collie-dev (made from main if new) and serve it
-scripts/dev.sh             # serve what ../collie-dev has checked out
+scripts/dev.sh my-branch   # check out my-branch in ../ward-dev (made from main if new) and serve it
+scripts/dev.sh             # serve what ../ward-dev has checked out
 scripts/dev.sh --stop      # stop the dev server; the folder stays
 ```
 
-Do the branch work in `~/projects/collie-dev`. A login agent keeps its server running, and it reloads as files change. The main server sends `dev.collie.localhost` there and passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://collie.localhost shows it.
+Do the branch work in `~/projects/ward-dev`. A login agent keeps its server running, and it reloads as files change. The main server sends `dev.ward.localhost` there and passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://ward.localhost shows it.
 
 ## License
 

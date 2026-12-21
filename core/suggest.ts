@@ -1,7 +1,7 @@
 // Finds the next step Claude proposes at the end of its reply: a closing
 // question that asks you to approve something ("Should I run the tests?").
-// Collie shows it with a quick Accept. The text is Claude's own question,
-// never a summary written by Collie.
+// Ward shows it with a quick Accept. The text is Claude's own question,
+// never a summary written by Ward.
 
 const ASKS =
   /\b(should (i|we|they|it|this|that|these|those)|shall (i|we)|do you want|want me to|would you like|ok to|okay to|can i|may i|ready (for me )?to|go ahead|proceed|is that ok|sounds? good|all right if)\b/i;

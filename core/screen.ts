@@ -1,5 +1,5 @@
 // Acts on a session through its terminal pane: reads the screen, and sends
-// keys and text as if you typed them. This is how Collie answers a prompt,
+// keys and text as if you typed them. This is how Ward answers a prompt,
 // replies and stops a session without a hook that waits.
 //
 // Claude Code draws every choice (permission, question, plan, folder trust) as

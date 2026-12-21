@@ -1,16 +1,16 @@
 #!/bin/zsh
-# Serves Collie at http://collie.localhost, with no port in the address.
+# Serves Ward at http://ward.localhost, with no port in the address.
 # macOS already sends every *.localhost name to 127.0.0.1; this forwards port 80
 # there to port 4318 with one pf (packet filter) rule, and the server passes 4318
 # on to its own port 4317. Only a root process can listen on port 80, so the rule
 # does the job instead of the server.
 # The rule cannot point at 4317 itself: pf drops direct connections to the port it
 # forwards to, and the Toolbelt, hooks and status line connect to 4317 directly.
-#   - /etc/pf.anchors/dev.collie holds the rule. It loads into the com.apple/collie
+#   - /etc/pf.anchors/dev.ward holds the rule. It loads into the com.apple/ward
 #     anchor, which the stock /etc/pf.conf already includes, so pf.conf stays untouched.
 #   - A launch daemon loads the rule at every boot.
 # Side effect: every connection to port 80 on 127.0.0.1 (plain http://localhost/ too)
-# reaches Collie. Asks for your password. `scripts/install-domain.sh --uninstall`
+# reaches Ward. Asks for your password. `scripts/install-domain.sh --uninstall`
 # removes the rule, the file and the daemon.
 set -euo pipefail
 
@@ -33,26 +33,28 @@ if (( EUID != 0 )); then
     "${0:A}" "$@"
 fi
 
-LABEL="dev.collie.port80"
+LABEL="dev.ward.port80"
 DAEMON="/Library/LaunchDaemons/$LABEL.plist"
-RULES="/etc/pf.anchors/dev.collie"
-ANCHOR="com.apple/collie"
+RULES="/etc/pf.anchors/dev.ward"
+ANCHOR="com.apple/ward"
 LOG="/var/log/$LABEL.log"
 
-# The forward from before the rename, when this app was Sidecar.
-launchctl bootout "system/dev.sidecar.port80" 2>/dev/null || true
-pfctl -a "com.apple/sidecar" -F all 2>/dev/null || true
-rm -f /Library/LaunchDaemons/dev.sidecar.port80.plist /etc/pf.anchors/dev.sidecar /var/log/dev.sidecar.port80.log
+# The forwards from before the renames, when this app was Sidecar, then Collie.
+for old in sidecar collie; do
+  launchctl bootout "system/dev.$old.port80" 2>/dev/null || true
+  pfctl -a "com.apple/$old" -F all 2>/dev/null || true
+  rm -f "/Library/LaunchDaemons/dev.$old.port80.plist" "/etc/pf.anchors/dev.$old" "/var/log/dev.$old.port80.log"
+done
 
 if [[ "${1:-}" == "--uninstall" ]]; then
   launchctl bootout "system/$LABEL" 2>/dev/null || true
   pfctl -a "$ANCHOR" -F all 2>/dev/null || true
   rm -f "$DAEMON" "$RULES" "$LOG"
-  echo "Removed the port 80 forward. Use http://collie.localhost:4317 again."
+  echo "Removed the port 80 forward. Use http://ward.localhost:4317 again."
   exit 0
 fi
 
-# Only loopback traffic: nothing from the network reaches Collie through this rule.
+# Only loopback traffic: nothing from the network reaches Ward through this rule.
 cat > "$RULES" <<'RULES'
 rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port 4318
 RULES
@@ -88,7 +90,7 @@ launchctl bootstrap system "$DAEMON"
 sleep 1
 
 if pfctl -a "$ANCHOR" -s nat 2>/dev/null | grep -q 'port 4318'; then
-  echo "Port 80 forward installed: open http://collie.localhost"
+  echo "Port 80 forward installed: open http://ward.localhost"
 else
   echo "The rule did not load. See $LOG" >&2
   exit 1

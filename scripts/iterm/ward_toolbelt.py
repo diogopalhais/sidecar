@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Adds Collie to iTerm's Toolbelt (View > Toolbelt > Collie) and opens the
+# Adds Ward to iTerm's Toolbelt (View > Toolbelt > Ward) and opens the
 # Toolbelt in every window: the ones open when iTerm starts and each new one.
 # A window you close the Toolbelt in stays closed; only new windows get it.
 # iTerm runs this at every launch from Scripts/AutoLaunch; the tool stays
@@ -30,7 +30,7 @@ async def open_toolbelt(connection, app, window_id):
 
 async def main(connection):
     await iterm2.tool.async_register_web_view_tool(
-        connection, "Collie", "dev.collie.toolbelt", True, "http://127.0.0.1:4317/"
+        connection, "Ward", "dev.ward.toolbelt", True, "http://127.0.0.1:4317/"
     )
 
     app = await iterm2.async_get_app(connection)
