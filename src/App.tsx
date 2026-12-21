@@ -116,7 +116,7 @@ export function App() {
           </div>
         )}
 
-        {/* Projects in columns of at least 20rem: see planLanes. */}
+        {/* Projects in columns wide enough for a 700 px session card: see useColumns and planLanes. */}
         <Family.Provider value={family}>
           <SessionServicesProvider services={snapshot?.services ?? []}>
           <div ref={grid} className="grid items-start gap-x-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
@@ -199,14 +199,24 @@ function useOutsideLinks() {
   }, []);
 }
 
-/** How many columns of at least 20rem, 16 px apart, fit the element's width. */
+/**
+ * A session card is at least 700 px wide, so its title, status and actions sit
+ * on one line. The project panel around it adds 14 px (6 px padding and a 1 px
+ * border on each side), so a column needs 714 px. Below two columns' width
+ * there is one column at full width, as in a sidebar.
+ */
+const CARD_MIN = 700;
+const COLUMN_MIN = CARD_MIN + 14;
+const COLUMN_GAP = 16;
+
+/** How many project columns, COLUMN_GAP apart, fit the element's width. */
 function useColumns() {
   const ref = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(1);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setColumns(Math.max(1, Math.floor((el.clientWidth + 16) / (320 + 16))));
+    const measure = () => setColumns(Math.max(1, Math.floor((el.clientWidth + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP))));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
