@@ -172,7 +172,6 @@ li a {
 .ward {
   display: block;
   flex: none;
-  image-rendering: pixelated;
 }
 
 /* Buttons */

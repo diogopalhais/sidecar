@@ -1,5 +1,7 @@
 # Ward
 
+<img alt="" src="docs/images/ward.png" width="105" height="140" align="right">
+
 <a href="LICENSE"><img alt="License" src="https://shieldcn.dev/github/license/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://github.com/diogopalhais/ward/commits/main"><img alt="Last commit" src="https://shieldcn.dev/github/last-commit/diogopalhais/ward.svg?variant=secondary&mode=dark"></a> <a href="https://docs.claude.com/en/docs/claude-code/overview"><img alt="For Claude Code" src="https://shieldcn.dev/badge/Claude%20Code-companion.svg?variant=branded&brand=claude&mode=dark"></a>
 
 The control panel for Claude Code on your Mac. It sits beside your terminal and shows where every session stands, how the day is going across all of them, and which ones wait on you. You act on any of them from the same window.

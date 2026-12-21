@@ -7,11 +7,11 @@ const reduced = () => reduceQuery.matches;
 
 /* ---------- Ward: the app's logo (src/components/ward) ---------- */
 
-// The head of a pixel-art ward. Each img.ward names its size in data-size (16, 24
-// or 48), and its mood picks the picture: watch, alert (a session waits) or sleep.
+// A pixel-art ward. Each img.ward names its height in data-size (16 or 24), and its
+// mood picks the picture: watch, or alert while a session waits.
 function setMood(img, mood) {
   if (!img) return;
-  const src = `images/ward-crest-${img.dataset.size}-${mood}.png`;
+  const src = `images/ward-${img.dataset.size}-${mood}.png`;
   if (img.getAttribute("src") !== src) img.setAttribute("src", src);
 }
 
