@@ -161,7 +161,7 @@ function DevMarker() {
   return (
     <span
       title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
-      className="ml-0.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
+      className="ml-0.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
     >
       <span className="shrink-0">dev</span>
       <span className="min-w-0 truncate">· {branch}</span>
@@ -607,7 +607,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
               className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
             />
           </button>
-          <Creature hash={s.key} pose={poseOf(s.state)} size={nested ? 14 : 28} className={cn(!nested && "-my-1", ended && "grayscale")} />
+          <Creature hash={s.key} pose={poseOf(s.state)} size={nested ? 14 : 28} still={ended} className={cn(!nested && "-my-1", ended && "grayscale")} />
           <p className="min-w-0 flex-1 truncate font-medium">{s.title}</p>
           {!open && children.length > 0 && (
             <span
@@ -758,8 +758,8 @@ function ModeBadge({ mode }: { mode?: string }) {
     <span
       title={m.title}
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border px-1 font-mono text-[11px]",
-        m.warn ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground",
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 font-mono text-[11px]",
+        m.warn ? "bg-destructive/12 text-destructive" : "bg-foreground/[0.07] text-muted-foreground",
       )}
     >
       <Icon size={11} strokeWidth={2} aria-hidden />

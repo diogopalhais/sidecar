@@ -67,10 +67,11 @@ body {
 }
 
 /*
- * A working card carries a faint band of green dots that drifts left to right,
- * about once every 2.4 seconds: live work reads at a glance, even from the
- * corner of your eye. It moves with transform only, inside its own clipped
- * layer, and it stops under reduced motion.
+ * A working card carries a thin strip of green dots along its top edge, and a
+ * short run of brighter dots travels along it in pixel steps, like a scanner:
+ * enough to see the card is busy, without colouring the card. The strip sits
+ * on the card's own layer, and it rests, without the moving run, under
+ * reduced motion.
  */
 .card-sheen {
   position: absolute;
@@ -79,41 +80,134 @@ body {
   border-radius: inherit;
   pointer-events: none;
 }
-.card-sheen::before {
+.card-sheen::before,
+.card-sheen::after {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 45%;
-  opacity: 0.2;
-  background: conic-gradient(var(--status-working) 0 25%, transparent 0) 0 0 / 4px 4px;
-  animation: card-sheen 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  top: 0;
+  height: 2px;
+  background: repeating-conic-gradient(var(--status-working) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
 }
-@keyframes card-sheen {
-  from {
-    transform: translateX(-100%);
-  }
+.card-sheen::before {
+  inset-inline: 0;
+  opacity: 0.25;
+}
+.card-sheen::after {
+  left: 0;
+  width: 25%;
+  opacity: 0.9;
+  transform: translateX(-100%);
+  animation: card-scan 2.8s steps(56) infinite;
+}
+@keyframes card-scan {
   to {
-    transform: translateX(240%);
+    transform: translateX(400%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card-sheen::before {
-    animation: none;
-    opacity: 0;
+  .card-sheen::after {
+    display: none;
   }
 }
 
-/* A working session's creature sways a pixel up and down; still under reduced motion. */
-.creature-sway {
-  animation: creature-sway 1.2s steps(1) infinite;
+/*
+ * The creatures' loops (creature.tsx). Each pose draws two frames, a and b,
+ * and these rules show one at a time, in whole steps like a pixel sprite:
+ *   working  marches, a frame every 0.3 s
+ *   waiting  waves twice, then rests, every 2.4 s
+ *   idle     the "z" shows, then hides, every 3.2 s
+ * Working and waiting creatures blink for 0.15 s every 4.5 s. Each creature
+ * starts at its own point (--creature-phase), so a list never moves in step.
+ * Frame a stands alone under reduced motion and for an ended session.
+ */
+.creature [data-frame="b"],
+.creature [data-frame="lid"] {
+  visibility: hidden;
 }
-@keyframes creature-sway {
+.creature [data-frame] {
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+  animation-delay: var(--creature-phase, 0s);
+}
+.creature[data-pose="working"] [data-frame="a"] {
+  animation-name: creature-first-half;
+  animation-duration: 0.6s;
+}
+.creature[data-pose="working"] [data-frame="b"] {
+  animation-name: creature-second-half;
+  animation-duration: 0.6s;
+}
+.creature[data-pose="waiting"] [data-frame="a"] {
+  animation-name: creature-wave-a;
+  animation-duration: 2.4s;
+}
+.creature[data-pose="waiting"] [data-frame="b"] {
+  animation-name: creature-wave-b;
+  animation-duration: 2.4s;
+}
+.creature[data-pose="idle"] [data-frame="a"] {
+  animation-name: creature-first-half;
+  animation-duration: 3.2s;
+}
+.creature[data-pose="idle"] [data-frame="b"] {
+  animation-name: creature-second-half;
+  animation-duration: 3.2s;
+}
+.creature [data-frame="lid"] {
+  animation-name: creature-blink;
+  animation-duration: 4.5s;
+}
+@keyframes creature-first-half {
+  0% {
+    visibility: visible;
+  }
   50% {
-    transform: translateY(-1px);
+    visibility: hidden;
   }
 }
+@keyframes creature-second-half {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+@keyframes creature-wave-a {
+  0%,
+  16%,
+  32% {
+    visibility: visible;
+  }
+  8%,
+  24% {
+    visibility: hidden;
+  }
+}
+@keyframes creature-wave-b {
+  0%,
+  16%,
+  32% {
+    visibility: hidden;
+  }
+  8%,
+  24% {
+    visibility: visible;
+  }
+}
+@keyframes creature-blink {
+  0% {
+    visibility: visible;
+  }
+  3.3% {
+    visibility: hidden;
+  }
+}
+.creature[data-still] [data-frame] {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .creature-sway {
+  .creature [data-frame] {
     animation: none;
   }
 }

@@ -43,8 +43,9 @@ const STATUS_DOT: Record<SessionState, string> = {
 export const StatusBadge = ({ className, label, since, status, ...props }: StatusBadgeProps) => (
   <span
     className={cn(
-      "inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-border bg-card px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums",
-      status === "waiting" && "border-status-waiting/40 text-status-waiting-foreground",
+      // A badge is a filled label with no border: a border means a control you can press.
+      "inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-foreground/[0.07] px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums",
+      status === "waiting" && "bg-status-waiting/15 text-status-waiting-foreground",
       className,
     )}
     data-slot="status-badge"

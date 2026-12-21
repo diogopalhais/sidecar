@@ -29,7 +29,7 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
   return (
     <section aria-label="Totals and shared items" className="border-b border-border px-4 pt-3 pb-2">
       <Totals snapshot={snapshot} now={now} />
-      <div role="group" aria-label="Show" className="-mx-1.5 mt-3 flex flex-wrap gap-x-1">
+      <div role="group" aria-label="Show" className="-mx-4 mt-3 flex flex-wrap gap-x-1 border-t border-border px-2.5 pt-2">
         <PartButton icon={Lightbulb} label="Insights" n={insights.length} open={open === "insights"} onClick={() => toggle("insights")} />
         <PartButton icon={CalendarClock} label="Scheduled" n={crons.length} open={open === "scheduled"} onClick={() => toggle("scheduled")} />
         <PartButton
@@ -84,7 +84,7 @@ const STATES: { state: SessionState | "other"; label: string; color: string }[] 
 
 /*
  * Totals: three groups side by side (Sessions, Output, Plan usage), each a
- * short column of tiles. Every tile is a round graphic, a label and a value,
+ * short column of tiles with its name running up its left side. Every tile is a round graphic, a label and a value,
  * so the tiles line up across the groups. Below 32rem, Sessions and Output
  * share a row and Plan usage takes the next one whole; in a wide window each
  * group's tiles sit side by side.
@@ -186,9 +186,12 @@ function Totals({ snapshot, now }: { snapshot: Snapshot; now: number }) {
 
 function Group({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <h3 className="truncate text-[11px] leading-4 font-medium text-muted-foreground">{title}</h3>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-4 gap-y-2.5">{children}</div>
+    // The group's name runs up its left side, read bottom to top like a spine label, so the tiles start at the top.
+    <section aria-label={title} className={cn("flex min-w-0 gap-2.5", className)}>
+      <h3 className="shrink-0 rotate-180 self-center text-[11px] leading-4 font-medium whitespace-nowrap text-muted-foreground [writing-mode:vertical-rl]">
+        {title}
+      </h3>
+      <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] items-center gap-x-4 gap-y-2.5">{children}</div>
     </section>
   );
 }

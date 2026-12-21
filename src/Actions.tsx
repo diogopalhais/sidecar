@@ -98,8 +98,8 @@ export function StopButton({ session: s, onError }: { session: Session; onError:
       data-armed={armed}
       title="Stop this turn, like pressing Esc in the terminal (.)"
       className={cn(
-        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-        armed ? "bg-destructive/10 text-destructive" : "text-subtle-foreground hover:bg-foreground/5 hover:text-foreground",
+        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        armed ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
       )}
     >
       <Square size={10} strokeWidth={2.5} aria-hidden />
@@ -156,8 +156,8 @@ export function CloseButton({ session: s, onError }: { session: Session; onError
       aria-label={state === "armed" ? `Confirm: close ${s.title}` : `Close ${s.title}`}
       title={title}
       className={cn(
-        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-        state === "armed" ? "bg-destructive/10 text-destructive" : "text-subtle-foreground hover:bg-foreground/5 hover:text-foreground",
+        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        state === "armed" ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
       )}
     >
       <LogOut size={11} strokeWidth={2} aria-hidden />
@@ -232,7 +232,7 @@ export function ReplyButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       data-shortcut="reply"
       title="Write a reply to this session (r)"
-      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] text-subtle-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] border-border text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <MessageSquare size={11} strokeWidth={2} aria-hidden />
       Reply
@@ -267,7 +267,7 @@ export function SyncButton({ session: s, onError }: { session: Session; onError:
         if (error) onError(error);
       }}
       title={`Ask Claude to ${what}. It sends:\n\n${prompt}`}
-      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] text-subtle-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
+      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] border-border text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
     >
       <CloudUpload size={11} strokeWidth={2} aria-hidden />
       {sending ? "Sending…" : n > 0 ? "Commit and push" : "Push"}
@@ -289,7 +289,7 @@ export function CompactButton({ session: s, onError }: { session: Session; onErr
         if (error) onError(error);
       }}
       title="Run /compact: Claude Code summarises the conversation to free context"
-      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] text-status-waiting-foreground transition-[background-color] hover:bg-status-waiting/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
+      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] border-status-waiting/40 text-status-waiting-foreground transition-[background-color] hover:bg-status-waiting/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
     >
       <Shrink size={11} strokeWidth={2} aria-hidden />
       {sending ? "Compacting…" : "Compact"}
