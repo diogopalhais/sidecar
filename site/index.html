@@ -4,15 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>Collie: know which Claude Code session needs you</title>
+    <title>Collie: the control panel for Claude Code</title>
     <meta
       name="description"
-      content="Collie is a window beside your terminal that shows every Claude Code session on your Mac, live, and marks the ones that wait on you. Free and open source."
+      content="Collie is the control panel for Claude Code on your Mac: where every session stands, how the day is going across all of them, and which ones wait on you. Free and open source."
     />
-    <meta property="og:title" content="Collie: know which Claude Code session needs you" />
+    <meta property="og:title" content="Collie: the control panel for Claude Code" />
     <meta
       property="og:description"
-      content="A window beside your terminal that shows every Claude Code session on your Mac and marks the ones that wait on you."
+      content="A window beside your terminal that shows where every Claude Code session stands, the day's totals and limits, and the sessions that wait on you."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://diogopalhais.xyz/collie/" />
@@ -50,10 +50,11 @@
       <!-- Hero -->
       <section class="hero wrap">
         <p class="eyebrow"><span>For Claude Code on macOS</span> · <span>Free and open source</span></p>
-        <h1>Know which session <span class="needs">needs you</span>.</h1>
+        <h1>Every session, the whole day, and <span class="needs">what needs you</span>.</h1>
         <p class="lead">
-          Collie is a window beside your terminal. It shows every Claude Code session on your Mac as it runs, and
-          marks the ones that wait on you. Answer a prompt, reply or stop a session without looking for its tab.
+          Collie is the control panel for Claude Code on your Mac. It sits beside your terminal and shows where every
+          session stands, how the day is going across all of them, and which ones wait on you. Act on any of them from
+          the same window.
         </p>
         <div class="cta">
           <a class="btn btn-primary" href="#install">Install Collie</a>
@@ -94,7 +95,7 @@
       <!-- Features -->
       <section id="features" class="section wrap">
         <div class="section-head">
-          <h2>One window for every session</h2>
+          <h2>Each session, everything at once, and what needs you</h2>
           <p>
             Collie reads what Claude Code already writes on your Mac. It lists your sessions with no setup, and shows
             more once you connect its hooks.
@@ -103,39 +104,39 @@
 
         <ul class="grid">
           <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            <h3>Where each session stands</h3>
+            <p>Its state and current tool, its task list, subagents and recent activity, the files it changed, its cost and how full its context is.</p>
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            <h3>The whole day</h3>
+            <p>Sessions by state, the time they waited on you, cost, lines changed, your plan’s limits and when each resets, scheduled tasks and background jobs.</p>
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            <h3>Each project in one panel</h3>
+            <p>Its sessions, its repo with the pull requests and CI checks that need you and the commits not pushed yet, and the services it left running.</p>
+          </li>
+          <li>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
             <h3>See what waits on you</h3>
             <p>A session that waits turns amber where it is, plays a sound and joins the “Needs you” strip at the top.</p>
           </li>
           <li>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <h3>Answer from the window</h3>
-            <p>Allow or deny a prompt, answer a question, reply, compact, stop, or open the session’s pane.</p>
-          </li>
-          <li>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-            <h3>See what each one does</h3>
-            <p>Its current tool, its task list, its subagents, the files it edited, its cost and how full its context is.</p>
+            <h3>Act from the window</h3>
+            <p>Allow or deny a prompt, answer, reply, stop or open the session’s pane. Commit and push its work, or close it with the services it started.</p>
           </li>
           <li>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
             <h3>Read what Claude reports</h3>
-            <p>Issues, decisions, risks, milestones and follow-ups, sent by Claude as it works.</p>
-          </li>
-          <li>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
-            <h3>Each project’s repo</h3>
-            <p>The pull requests and CI checks that need you, commits not pushed yet, and one button to commit and push.</p>
+            <p>Issues, decisions, risks, insights, milestones and follow-ups, sent by Claude as it works.</p>
           </li>
           <li>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
             <h3>Services on your ports</h3>
             <p>Every dev server, with the session that started it. Servers left by ended sessions are marked, and Stop ends them.</p>
-          </li>
-          <li>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-            <h3>Today in one line</h3>
-            <p>Sessions, cost, lines changed, your plan’s usage limits, scheduled tasks and background jobs.</p>
           </li>
           <li>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
@@ -184,7 +185,7 @@
       <section class="section wrap">
         <div class="section-head">
           <h2>Not only for developers</h2>
-          <p>Anyone who runs more than one Claude Code session has the same problem: a session stops to ask, and you do not see it.</p>
+          <p>Anyone who runs more than one Claude Code session needs the same two things: to see where each one stands, and to see the one that stopped to ask.</p>
         </div>
         <div class="two">
           <div class="card">

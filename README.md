@@ -2,9 +2,9 @@
 
 <a href="LICENSE"><img alt="License" src="https://shieldcn.dev/github/license/diogopalhais/collie.svg?variant=secondary&mode=dark"></a> <a href="https://github.com/diogopalhais/collie/commits/main"><img alt="Last commit" src="https://shieldcn.dev/github/last-commit/diogopalhais/collie.svg?variant=secondary&mode=dark"></a> <a href="https://docs.claude.com/en/docs/claude-code/overview"><img alt="For Claude Code" src="https://shieldcn.dev/badge/Claude%20Code-companion.svg?variant=branded&brand=claude&mode=dark"></a>
 
-A window beside your terminal that shows every Claude Code session on your Mac, live, and marks the ones that wait on you. Answer prompts, reply or stop a session from it, without finding its tab.
+The control panel for Claude Code on your Mac. It sits beside your terminal and shows where every session stands, how the day is going across all of them, and which ones wait on you. You act on any of them from the same window.
 
-**Website:** [diogopalhais.xyz/collie](https://diogopalhais.xyz/collie/), with a demo where a session waits until you answer it.
+**Website:** [diogopalhais.xyz/collie](https://diogopalhais.xyz/collie/), with a live demo.
 
 <a href="https://diogopalhais.xyz/collie/"><img alt="Collie's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Collie panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png"></a>
 
@@ -15,16 +15,34 @@ A window beside your terminal that shows every Claude Code session on your Mac, 
   <img alt="Collie with sample sessions: three projects in columns, sessions waiting on a permission prompt highlighted in amber with Yes and No buttons, and a strip of the sessions that need you at the top" src="docs/images/screenshot-light.png">
 </picture>
 
-- **Every session, live:** grouped by project in a fixed order. A session that waits on you is highlighted where it is, plays a sound and joins the "Needs you" strip at the top.
-- **What each session is doing:** its state and current tool, the steps of its task list, its subagents and the sessions it started, the files it edited with their git state, cost, context use and permission mode. Cards fold.
-- **What Claude reports:** issues, decisions, risks, milestones and follow-ups, sent as it works.
-- **Act from the window:** answer permission prompts and questions, reply, compact, stop, or jump to the session's pane. When a session has uncommitted files or unpushed commits, Commit and push asks Claude to commit its own changes and push the branch. When the work is done, Close ends the session with /exit, stops its background tasks and the services it started, and removes its card. When Claude asks to go ahead, the card shows what it will do, summarised by Claude Haiku, with an Ok button.
-- **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
-- **New sessions:** a new iTerm tab running `claude` in any project or recent folder.
-- **Each project's repo:** GitHub details, the PRs and CI that need you, and commits not pushed yet. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
-- **Today at a glance:** totals, your plan's usage limits, insights, scheduled tasks and background jobs.
-- **Services:** every dev server and other process that listens on a port, with who started it (a session and its agent, you in a terminal, or launchd) and how (the Bash call, in the background or detached). A service whose session has ended is marked, so leftovers are easy to find, and Stop ends a service with the processes it started.
+Collie does three jobs: it shows the state of each session, it shows the state of everything at once, and it lets you act without looking for the right terminal tab.
+
+### Each session
+
+- **Live state:** working, waiting, idle or in the background, with the tool it runs now. Sessions are grouped by project, in an order that does not change.
+- **Progress:** the steps of its task list, its subagents and the sessions it started, and its recent activity.
+- **Changes:** the files it edited, with their git state, and the lines it added and removed.
+- **Cost and limits:** its cost, how full its context is, its model and its permission mode.
+- **What Claude reports:** issues, decisions, risks, insights, milestones and follow-ups, which Claude sends as it works.
+
+### Everything at once
+
+- **Today's totals:** sessions by state, the time they waited on you, the day's cost, lines added and removed, and your plan's usage limits with the time each one resets.
+- **Each project in one panel:** an **Agents** tab with its sessions, a **Repo** tab with its GitHub details, the pull requests and CI checks that need you and the commits not pushed yet, and a **Services** tab with what its sessions left running. A tab's count turns amber when it holds something that waits on you.
+- **Services:** every dev server and other process that listens on a port, with who started it (a session and its agent, you in a terminal, or launchd) and how. Services left by ended sessions are marked, so leftovers are easy to find.
+- **Insights, scheduled tasks and background jobs** from every session, in one list each.
 - **Your setup:** the CLAUDE.md, settings, MCP and memory files that shape each run, and your skills with 30 days of use. Each file opens in the editor you pick.
+
+### What needs you
+
+- A session that waits on you turns amber where it is, plays a sound and joins the **Needs you** strip at the top. The logo puts its ears up while anything waits, and sleeps when all is quiet.
+
+### Act from the window
+
+- **Answer:** allow or deny permission prompts, answer questions, reply, compact, stop, or jump to the session's pane. When Claude asks to go ahead, the card shows what it will do, summarised by Claude Haiku, with an Ok button.
+- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
+- **Start:** a new iTerm tab running `claude` in any project or recent folder. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
+- **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
 
 Everything stays on your Mac. Collie asks GitHub for repo data through `gh`, and Claude Haiku for the Ok summaries through `claude`.
 
