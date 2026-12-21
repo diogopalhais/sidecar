@@ -6,6 +6,7 @@ import { Server, Square } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Service, ServiceStarter } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
+import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration, fullTime } from "./format.ts";
 import { reveal } from "./reveal.ts";
@@ -65,22 +66,15 @@ function ServiceRow({ service: s, now }: { service: Service; now: number }) {
   const hidden = s.ports.slice(SHOW_PORTS);
   return (
     <li className="min-w-0 text-[12px]">
-      <div className="flex min-w-0 items-baseline gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <p title={s.command} className="min-w-[3ch] truncate text-foreground">
           {s.name}
         </p>
-        <span className="flex shrink-0 items-baseline gap-1.5 font-mono text-[11px] tabular-nums">
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
           {shown.map((port) => (
-            <a
-              key={port}
-              href={`http://localhost:${port}`}
-              target="_blank"
-              rel="noreferrer"
-              title={`Open http://localhost:${port}`}
-              className="inline-flex h-6 items-center rounded-sm text-muted-foreground underline-offset-2 transition-[color] hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-            >
+            <LinkBadge key={port} href={`http://localhost:${port}`} title={`Open http://localhost:${port}`}>
               :{port}
-            </a>
+            </LinkBadge>
           ))}
           {hidden.length > 0 && (
             <span title={`Also listens on ${hidden.map((p) => `:${p}`).join(", ")}`} className="text-subtle-foreground">

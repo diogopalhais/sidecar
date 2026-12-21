@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Project, PullRequest, PullRequests, Session, SessionState } from "../core/types.ts";
 import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
 import { Jellyfish } from "@/components/jellyfish/jellyfish";
+import { LinkBadge } from "@/components/link-badge/link-badge";
 import { StatusBadge } from "@/components/status-badge/status-badge";
 import { ToolCallChip } from "@/components/tool-call-chip/tool-call-chip";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,7 @@ import { CloseButton, CompactButton, MenuChoices, ReplyBox, ReplyButton, StopBut
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
-import { Files } from "./Files.tsx";
+import { Changes } from "./Changes.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { REVEAL, reveal } from "./reveal.ts";
@@ -354,12 +355,17 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         // The card the keyboard acts on.
         "outline-ring/60 has-[[data-shortcut=fold]:focus-visible]:outline-1",
         nested && "rounded-md border border-border",
-        "before:pointer-events-none before:absolute before:inset-y-2 before:left-1.5 before:z-10 before:rounded-full",
-        s.state === "waiting" && "bg-status-waiting-surface before:w-[3px] before:bg-status-waiting",
-        s.state === "idle" && "bg-status-idle-surface/60 before:w-[2px] before:bg-status-idle/70",
+        // Each state has its own surface and edge, so a glance down the list reads every agent:
+        // green and moving while it works, amber when it needs you, blue when it is done.
+        "before:pointer-events-none before:absolute before:inset-y-2 before:left-1.5 before:z-10 before:w-[3px] before:rounded-full",
+        s.state === "working" && "bg-status-working-surface before:bg-status-working before:animate-pulse motion-reduce:before:animate-none",
+        s.state === "waiting" && "bg-status-waiting-surface ring-1 ring-status-waiting/30 ring-inset before:bg-status-waiting",
+        s.state === "idle" && "bg-status-idle-surface/70 before:bg-status-idle/70",
+        s.state === "background" && "bg-muted/70 before:bg-subtle-foreground/40",
         ended && "opacity-60",
       )}
     >
+      {s.state === "working" && <span aria-hidden className="card-sheen" />}
       {jumpable && (
         <button
           type="button"
@@ -477,7 +483,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
 
             {s.reports && <Reports sessionKey={s.key} reports={s.reports} />}
 
-            <Files session={s} />
+            <Changes session={s} />
 
             {s.activity && <ActivityPanel sessionKey={s.key} activity={s.activity} live={s.state === "working"} waits={s.waits} now={now} />}
 
@@ -657,19 +663,14 @@ function Meta({ session: s, pr }: { session: Session; pr?: PullRequest }) {
         </span>
       )}
       {pr && (
-        <a
+        <LinkBadge
           href={pr.url}
-          target="_blank"
-          rel="noreferrer"
-          title={[`PR #${pr.number}: ${pr.title}`, pr.why ?? PR_CHECKS[pr.checks ?? "none"]].filter(Boolean).join(" · ")}
-          className={cn(
-            "pointer-events-auto relative shrink-0 rounded-sm underline-offset-2 transition-[color] hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-            pr.needsYou && "text-status-waiting-foreground",
-          )}
+          warn={pr.needsYou}
+          title={[`PR #${pr.number}: ${pr.title}`, pr.why ?? PR_CHECKS[pr.checks ?? "none"], "Open on GitHub"].filter(Boolean).join(" · ")}
         >
           #{pr.number}
           {pr.why && ` ${pr.why}`}
-        </a>
+        </LinkBadge>
       )}
       {rest && (
         <span title={rest} className="min-w-0 truncate tabular-nums">

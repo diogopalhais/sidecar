@@ -1,7 +1,8 @@
-import { ArrowUpRight, Check, CircleDashed, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDashed, LoaderCircle, X, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 import type { LocalRepo, Project, PullRequest, PullRequests, RepoInfo } from "../core/types.ts";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
+import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration } from "./format.ts";
 import { useOpen } from "./Progress.tsx";
@@ -90,16 +91,10 @@ export function RepoDetails({ repo, info, local, now }: { repo: string; info?: R
   ].filter((x): x is { text: string; warn?: boolean } => !!x);
   return (
     <section aria-label="Repo" className="flex flex-col gap-0.5 text-[12px]">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <a
-          href={info?.url ?? `https://github.com/${repo}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-w-0 items-center gap-0.5 rounded-sm font-mono text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <span className="truncate">{repo}</span>
-          <ArrowUpRight size={12} strokeWidth={2} aria-hidden className="shrink-0 text-subtle-foreground" />
-        </a>
+      <div className="flex min-w-0 items-center gap-2">
+        <LinkBadge href={info?.url ?? `https://github.com/${repo}`} className="shrink text-foreground">
+          {repo}
+        </LinkBadge>
         {info && (
           <span className="shrink-0 font-mono text-[11px] text-subtle-foreground">
             {info.private ? "private" : "public"}

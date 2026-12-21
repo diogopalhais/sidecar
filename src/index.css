@@ -53,3 +53,44 @@ body {
 .flash {
   animation: flash 1.4s ease-out;
 }
+
+/*
+ * A working card carries a faint band of its state colour that drifts left
+ * to right, about once every 2.4 seconds: live work reads at a glance, even
+ * from the corner of your eye. It moves with transform only, inside its own
+ * clipped layer, and it stops under reduced motion (the tint stays).
+ */
+.card-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.card-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 60%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in oklch, var(--status-working) 9%, transparent) 50%,
+    transparent
+  );
+  animation: card-sheen 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes card-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(170%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-sheen::before {
+    animation: none;
+    opacity: 0;
+  }
+}

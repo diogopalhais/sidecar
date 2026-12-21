@@ -1,6 +1,6 @@
-import { ExternalLink } from "lucide-react";
 import type { Job, Session } from "../core/types.ts";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
+import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration, time } from "./format.ts";
 import { useOpen } from "./Progress.tsx";
@@ -23,19 +23,11 @@ export function JobPanel({ session: s, now }: { session: Session; now: number })
         </p>
       )}
       {job.links.length > 0 && (
-        <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+        <p className="mt-1.5 flex flex-wrap gap-1.5">
           {job.links.map((l) => (
-            <a
-              key={l.url}
-              href={l.url}
-              target="_blank"
-              rel="noreferrer"
-              title={l.url}
-              className="pointer-events-auto relative inline-flex items-center gap-1 rounded-sm font-mono text-[11px] text-muted-foreground underline-offset-2 transition-[color] hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-            >
+            <LinkBadge key={l.url} href={l.url}>
               {l.label}
-              <ExternalLink size={11} strokeWidth={2} aria-hidden />
-            </a>
+            </LinkBadge>
           ))}
         </p>
       )}

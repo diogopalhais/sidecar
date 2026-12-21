@@ -1,6 +1,7 @@
-import { CalendarClock, ChevronRight, Lightbulb, Puzzle, Server, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronRight, DollarSign, Hourglass, Lightbulb, Puzzle, Server, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Cron, Report, Session, Snapshot } from "../core/types.ts";
+import type { Cron, Report, Session, SessionState, Snapshot } from "../core/types.ts";
+import { Donut, Gauge, IconRing } from "@/components/gauge/gauge";
 import { cn } from "@/lib/utils";
 import { count, duration, money, time } from "./format.ts";
 import { usePrRefresh } from "./Prs.tsx";
@@ -26,9 +27,9 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
   const toggle = (p: Part) => setOpen(open === p ? "none" : p);
 
   return (
-    <section aria-label="Totals and shared items" className="border-b border-border px-4 pt-2.5 pb-2">
+    <section aria-label="Totals and shared items" className="border-b border-border px-4 pt-3 pb-2">
       <Totals snapshot={snapshot} now={now} />
-      <div role="group" aria-label="Show" className="-mx-1.5 mt-1.5 flex flex-wrap gap-x-1">
+      <div role="group" aria-label="Show" className="-mx-1.5 mt-3 flex flex-wrap gap-x-1">
         <PartButton icon={Lightbulb} label="Insights" n={insights.length} open={open === "insights"} onClick={() => toggle("insights")} />
         <PartButton icon={CalendarClock} label="Scheduled" n={crons.length} open={open === "scheduled"} onClick={() => toggle("scheduled")} />
         <PartButton
@@ -57,7 +58,7 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
         />
       </div>
       {open !== "none" && (
-        <div id="global-part" className="mt-1.5 max-w-3xl max-h-[min(60vh,36rem)] overflow-y-auto overscroll-contain pb-1">
+        <div id="global-part" className="mt-1.5 max-h-[min(60vh,36rem)] overflow-y-auto overscroll-contain pb-1">
           {open === "insights" && <Insights items={insights} />}
           {open === "scheduled" && <Scheduled items={crons} now={now} />}
           {open === "services" && <Services items={snapshot.services} now={now} />}
@@ -69,7 +70,22 @@ export function GlobalArea({ snapshot, now, demo }: { snapshot: Snapshot; now: n
   );
 }
 
-/** One line: what today cost and how far it went. */
+/** The order and colour of each state in the sessions donut, the same as the status badges. */
+const STATES: { state: SessionState | "other"; label: string; color: string }[] = [
+  { state: "waiting", label: "waiting", color: "var(--status-waiting)" },
+  { state: "working", label: "working", color: "var(--status-working)" },
+  { state: "idle", label: "idle", color: "var(--status-idle)" },
+  { state: "background", label: "background", color: "color-mix(in oklch, var(--subtle-foreground) 60%, transparent)" },
+  { state: "other", label: "ended", color: "color-mix(in oklch, var(--subtle-foreground) 30%, transparent)" },
+];
+
+/*
+ * Totals: three groups side by side (Sessions, Output, Plan usage), each a
+ * short column of tiles. Every tile is a round graphic, a label and a value,
+ * so the tiles line up across the groups. Below 32rem, Sessions and Output
+ * share a row and Plan usage takes the next one whole; in a wide window each
+ * group's tiles sit side by side.
+ */
 function Totals({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   const { sessions, limits } = snapshot;
   const sum = (f: (s: Session) => number | undefined) => sessions.reduce((n, s) => n + (f(s) ?? 0), 0);
@@ -78,30 +94,103 @@ function Totals({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   const removed = sum((s) => s.linesRemoved);
   const waited = sum((s) => s.waits.reduce((n, w) => n + ((w.until ?? now) - w.since), 0));
 
-  const facts: ReactNode[] = [
-    `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`,
-    cost > 0 ? <span title="Estimated by Claude Code at list price">{money(cost)}</span> : null,
-    added || removed ? (
-      <span title="Lines added and removed">
-        +{count(added)} −{count(removed)}
-      </span>
-    ) : null,
-    waited > 0 ? <span title="Time sessions spent waiting on you">{duration(waited)} waited</span> : null,
-    limits?.fiveHour ? <Limit label="5h" limit={limits.fiveHour} now={now} /> : null,
-    limits?.week ? <Limit label="week" limit={limits.week} now={now} /> : null,
-  ].filter(Boolean);
+  const byState = STATES.map((st) => ({
+    ...st,
+    n: sessions.filter((s) => (st.state === "other" ? s.state === "ended" || s.state === "unknown" : s.state === st.state)).length,
+  })).filter((st) => st.n > 0);
+  const states = byState.map((st) => `${st.n} ${st.label}`);
+  const waitingNow = byState.find((st) => st.state === "waiting")?.n ?? 0;
 
   return (
-    <p className="flex flex-wrap items-baseline gap-x-3 font-mono text-[11px] text-subtle-foreground tabular-nums">
-      <span title="The sessions shown: live ones and those that ended today" className="text-foreground">
-        Totals
-      </span>
-      {facts.map((f, i) => (
-        <span key={i} className="whitespace-nowrap">
-          {f}
-        </span>
-      ))}
-    </p>
+    <div className="grid grid-cols-2 gap-x-5 gap-y-4 min-[32rem]:grid-cols-3">
+      <Group title="Sessions">
+        <Tile
+          graphic={
+            <Donut parts={byState.map((st) => ({ key: st.state, value: st.n, color: st.color }))}>
+              <span className="relative text-[11px] font-medium text-foreground tabular-nums">{sessions.length}</span>
+            </Donut>
+          }
+          label={`${count(sessions.length)} ${sessions.length === 1 ? "session" : "sessions"}`}
+          title={`The sessions shown, live and ended today: ${states.join(", ") || "none"}`}
+          value={
+            states.length ? <span className={cn(waitingNow > 0 && "text-status-waiting-foreground")}>{states[0]}</span> : "none"
+          }
+        />
+        <Tile
+          graphic={
+            <IconRing>
+              <Hourglass size={13} strokeWidth={2} />
+            </IconRing>
+          }
+          label="Waited on you"
+          title="Time sessions spent waiting on you today"
+          value={waited > 0 ? duration(waited) : "–"}
+        />
+      </Group>
+
+      <Group title="Output">
+        <Tile
+          graphic={
+            <IconRing>
+              <DollarSign size={13} strokeWidth={2} />
+            </IconRing>
+          }
+          label="Cost"
+          title="Estimated by Claude Code at list price"
+          value={cost > 0 ? money(cost) : "–"}
+        />
+        <Tile
+          graphic={
+            <Donut
+              parts={[
+                { key: "added", value: added, color: "var(--status-working)" },
+                { key: "removed", value: removed, color: "var(--destructive)" },
+              ]}
+            />
+          }
+          label="Lines"
+          title={`${count(added)} lines added and ${count(removed)} removed`}
+          value={
+            added || removed ? (
+              <>
+                +{count(added)} <span className="text-subtle-foreground">−{count(removed)}</span>
+              </>
+            ) : (
+              "–"
+            )
+          }
+        />
+      </Group>
+
+      {(limits?.fiveHour || limits?.week) && (
+        <Group title="Plan usage" className="col-span-2 min-[32rem]:col-span-1">
+          {limits?.fiveHour && <Limit label="5-hour" limit={limits.fiveHour} now={now} />}
+          {limits?.week && <Limit label="Weekly" limit={limits.week} now={now} />}
+        </Group>
+      )}
+    </div>
+  );
+}
+
+function Group({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className={cn("flex min-w-0 flex-col gap-2", className)}>
+      <h3 className="truncate text-[11px] leading-4 font-medium text-muted-foreground">{title}</h3>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-4 gap-y-2.5">{children}</div>
+    </section>
+  );
+}
+
+function Tile(props: { graphic: ReactNode; label: ReactNode; value: ReactNode; title?: string }) {
+  const { graphic, label, value, title } = props;
+  return (
+    <div title={title} className="flex min-w-0 items-center gap-2.5">
+      {graphic}
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-[11px] leading-4 text-subtle-foreground">{label}</span>
+        <span className="truncate text-[13px] leading-[18px] font-medium text-foreground tabular-nums">{value}</span>
+      </div>
+    </div>
   );
 }
 
@@ -112,16 +201,24 @@ function resetsAt(at: number, now: number) {
   return at - now < 20 * 60 * 60_000 ? time(at) : weekday.format(at).replace(",", "");
 }
 
-function Limit({ label, limit, now }: { label: string; limit: { percent: number; resetsAt: number }; now: number }) {
+/** A plan limit: the gauge, then its name and when it resets. */
+function Limit(props: { label: string; limit: { percent: number; resetsAt: number }; now: number }) {
+  const { label, limit, now } = props;
   const high = limit.percent >= 80;
+  const percent = Math.round(limit.percent);
   return (
-    <span
-      title={`Plan usage in this ${label === "5h" ? "5-hour window" : "week"}. Resets in ${duration(limit.resetsAt - now)}.`}
-      className={cn(high && "text-status-waiting-foreground")}
-    >
-      {label} {Math.round(limit.percent)}%{high && " near limit"}
-      <span className="text-subtle-foreground"> · resets {resetsAt(limit.resetsAt, now)}</span>
-    </span>
+    <Tile
+      graphic={<Gauge percent={limit.percent} />}
+      title={`${label} limit: ${percent}% used${high ? ", near the limit" : ""}. Resets ${resetsAt(limit.resetsAt, now)}, in ${duration(limit.resetsAt - now)}.`}
+      label={
+        <>
+          {label}
+          <span className="sr-only"> limit, {percent}% used</span>
+          {high && <span className="font-medium text-status-waiting-foreground"> · near limit</span>}
+        </>
+      }
+      value={<span className="font-normal text-muted-foreground">resets in {duration(limit.resetsAt - now)}</span>}
+    />
   );
 }
 
