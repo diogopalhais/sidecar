@@ -1,42 +1,54 @@
 /*
- * Ward's landing page. The colours are the app's tokens (src/styles/tokens.css):
- * greys tinted towards the accent's hue (250), one blue accent, and amber only for
- * a session that waits on you. Amber is the brand's signal, so it appears nowhere else.
- * Spaces come from a 4px scale. Radii: 6, 10, 16 and full.
+ * Ward's landing page. The colours are the app's tokens (src/styles/tokens.css),
+ * taken from the logo, a stone ward with an orange eye: greys with a little of the
+ * stone's green (hue 165), one accent, the pale blue of the ward's gems, and the
+ * eye's orange only for a session that waits on you. Orange is the brand's signal,
+ * so it appears nowhere else. The wordmark is Pixelify Sans, to match the pixel
+ * logo; all other text stays in the system font. Spaces come from a 4px scale.
+ * Radii: 6, 10, 16 and full.
  */
+
+@font-face {
+  font-family: "Pixelify Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("vendor/pixelify-sans-latin-600-normal.woff2") format("woff2");
+}
 
 :root {
   color-scheme: light;
 
-  --bg: oklch(0.985 0.003 250);
-  --fg: oklch(0.21 0.01 250);
-  --fg-2: oklch(0.45 0.012 250);
-  --fg-3: oklch(0.55 0.01 250);
-  --card: oklch(1 0 0);
-  --muted: oklch(0.955 0.004 250);
-  --border: oklch(0.21 0.01 250 / 0.1);
-  --primary: oklch(0.56 0.15 252);
-  --primary-hover: oklch(0.51 0.15 252);
+  --bg: oklch(0.982 0.004 165);
+  --fg: oklch(0.22 0.012 165);
+  --fg-2: oklch(0.46 0.012 165);
+  --fg-3: oklch(0.55 0.01 165);
+  --card: oklch(0.998 0.002 165);
+  --muted: oklch(0.955 0.006 165);
+  --border: oklch(0.22 0.012 165 / 0.1);
+  --primary: oklch(0.55 0.11 235);
+  --primary-hover: oklch(0.5 0.11 235);
   --primary-fg: oklch(0.99 0 0);
 
-  --working: oklch(0.6 0.14 155);
-  --waiting: oklch(0.62 0.16 62);
-  --waiting-fg: oklch(0.5 0.13 58);
-  --waiting-surface: oklch(0.96 0.04 80);
-  --waiting-border: oklch(0.62 0.16 62 / 0.35);
-  --idle: var(--primary);
+  --working: oklch(0.58 0.13 150);
+  --waiting: oklch(0.66 0.17 45);
+  --waiting-fg: oklch(0.52 0.15 42);
+  --waiting-surface: oklch(0.965 0.03 60);
+  --waiting-border: oklch(0.66 0.17 45 / 0.4);
+  --idle: var(--fg-3);
 
   /* The terminal stays dark in both themes, as most terminals do. */
-  --term-bg: oklch(0.17 0.006 250);
-  --term-fg: oklch(0.88 0.006 250);
-  --term-dim: oklch(0.62 0.01 250);
-  --term-border: oklch(0.96 0.005 250 / 0.1);
+  --term-bg: oklch(0.17 0.008 165);
+  --term-fg: oklch(0.88 0.006 165);
+  --term-dim: oklch(0.62 0.01 165);
+  --term-border: oklch(0.96 0.006 165 / 0.1);
 
-  --shadow: 0 24px 64px -24px rgb(15 23 42 / 0.22), 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow: 0 24px 64px -24px rgb(16 28 24 / 0.22), 0 1px 2px rgb(16 28 24 / 0.06);
 
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --brand: "Pixelify Sans", var(--display);
 
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
 }
@@ -45,24 +57,24 @@
   :root {
     color-scheme: dark;
 
-    --bg: oklch(0.18 0.006 250);
-    --fg: oklch(0.95 0.005 250);
-    --fg-2: oklch(0.76 0.01 250);
-    --fg-3: oklch(0.65 0.01 250);
-    --card: oklch(0.215 0.007 250);
-    --muted: oklch(0.24 0.008 250);
-    --border: oklch(0.96 0.005 250 / 0.11);
-    --primary: oklch(0.7 0.12 252);
-    --primary-hover: oklch(0.75 0.11 252);
-    --primary-fg: oklch(0.18 0.006 250);
+    --bg: oklch(0.185 0.008 165);
+    --fg: oklch(0.95 0.006 165);
+    --fg-2: oklch(0.76 0.012 165);
+    --fg-3: oklch(0.66 0.01 165);
+    --card: oklch(0.22 0.009 165);
+    --muted: oklch(0.25 0.01 165);
+    --border: oklch(0.96 0.006 165 / 0.11);
+    --primary: oklch(0.76 0.09 235);
+    --primary-hover: oklch(0.81 0.08 235);
+    --primary-fg: oklch(0.185 0.008 165);
 
-    --working: oklch(0.72 0.12 155);
-    --waiting: oklch(0.76 0.13 70);
-    --waiting-fg: oklch(0.82 0.11 75);
-    --waiting-surface: oklch(0.27 0.035 70);
-    --waiting-border: oklch(0.76 0.13 70 / 0.35);
+    --working: oklch(0.74 0.12 150);
+    --waiting: oklch(0.74 0.15 50);
+    --waiting-fg: oklch(0.8 0.12 55);
+    --waiting-surface: oklch(0.27 0.04 48);
+    --waiting-border: oklch(0.74 0.15 50 / 0.4);
 
-    --term-bg: oklch(0.15 0.006 250);
+    --term-bg: oklch(0.15 0.008 165);
     --shadow: 0 1px 0 oklch(1 0 0 / 0.04) inset;
   }
 }
@@ -172,6 +184,26 @@ li a {
 .ward {
   display: block;
   flex: none;
+  image-rendering: pixelated;
+}
+
+/* The wordmark: pixel type to match the logo. */
+.wordmark {
+  font-family: var(--brand);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Buttons */
@@ -232,14 +264,12 @@ li a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 18px;
-  letter-spacing: -0.02em;
+  font-size: 20px;
+  line-height: 1;
   text-decoration: none;
 }
 .brand.small {
-  font-size: 15px;
+  font-size: 16px;
   gap: 6px;
 }
 .nav nav {
@@ -382,7 +412,7 @@ li a {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: oklch(0.96 0.005 250 / 0.14);
+  background: oklch(0.96 0.006 165 / 0.14);
 }
 .term-tabs {
   display: flex;
@@ -400,14 +430,14 @@ li a {
   color: var(--term-dim);
 }
 .term-tab.is-active {
-  background: oklch(0.96 0.005 250 / 0.08);
+  background: oklch(0.96 0.006 165 / 0.08);
   color: var(--term-fg);
 }
 .tab-dot {
   width: 6px;
   height: 6px;
   border-radius: 1px;
-  background: oklch(0.76 0.13 70);
+  background: oklch(0.74 0.15 50);
   opacity: 0;
   transform: scale(0.5);
   transition:
@@ -432,10 +462,10 @@ li a {
   color: var(--term-dim);
 }
 .term-body .ok {
-  color: oklch(0.72 0.12 155);
+  color: oklch(0.74 0.12 150);
 }
 .term-body .you {
-  color: oklch(0.96 0.005 250);
+  color: oklch(0.96 0.006 165);
 }
 .cursor {
   display: inline-block;
@@ -465,72 +495,127 @@ li a {
     inset 0 0 0 1px var(--border),
     var(--shadow);
 }
+/* The panel's header, as in the app: what needs you on the left, the brand in the middle, dimmed. */
 .panel-head {
-  display: flex;
-  flex-wrap: wrap;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 0 4px;
-  min-height: 28px;
+  height: 40px;
+  margin: -4px -12px 4px;
+  padding: 0 16px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.panel-say {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--fg-2);
 }
 .panel-brand {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
-  font-size: 14px;
-}
-.panel-counts {
+  font-size: 15px;
+  line-height: 1;
   color: var(--fg-3);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.panel-counts .w {
-  color: var(--waiting-fg);
 }
 
-.needs-strip {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 250ms var(--ease-out);
-}
-.needs-strip.has-items {
-  grid-template-rows: 1fr;
-}
-.needs-strip > div {
+/* A waiting session's creature in the header. Hover or focus it for what it asks. */
+.waiters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-height: 0;
-  overflow: hidden;
-}
-.chip {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
-  max-width: 100%;
-  margin-bottom: 4px;
-  padding: 4px 8px 4px 6px;
+}
+.waiter-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--waiting-surface);
-  box-shadow: inset 0 0 0 1px var(--waiting-border);
-  font: inherit;
-  color: var(--fg);
+  background: transparent;
   cursor: pointer;
   animation: pop 220ms var(--ease-out);
+  transition:
+    background-color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
-.chip .t {
+.waiter-button:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .waiter-button:hover {
+    background: var(--waiting-surface);
+  }
+}
+/* The card opens from the header's left edge, so it stays inside the panel. */
+.hovercard {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 8px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(280px, calc(100% - 16px));
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    0 12px 32px -12px rgb(16 28 24 / 0.3);
+  font-size: 12px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    visibility 0s 150ms;
+  pointer-events: none;
+}
+.waiter:hover .hovercard,
+.waiter:focus-within .hovercard {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.hc-head {
+  display: flex;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.hc-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chip .mono {
+.hc-time {
   color: var(--waiting-fg);
   font-variant-numeric: tabular-nums;
+}
+.hc-ask {
+  color: var(--fg-2);
+}
+.hc-ask .kind {
+  margin-right: 6px;
+  font-family: var(--mono);
+  color: var(--waiting-fg);
 }
 
 .cards {
@@ -568,15 +653,140 @@ li a {
   background: var(--waiting-surface);
   box-shadow: inset 0 0 0 1px var(--waiting-border);
 }
-.s-card.is-waiting::before {
+
+/*
+ * A working card carries a thin strip of green dots along its top edge, and a short
+ * run of brighter dots travels along it in pixel steps, as in the app.
+ */
+.card-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms var(--ease-out);
+}
+.is-working .card-sheen {
+  opacity: 1;
+}
+.card-sheen::before,
+.card-sheen::after {
   content: "";
   position: absolute;
-  left: 4px;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 999px;
-  background: var(--waiting);
+  top: 0;
+  height: 2px;
+  background: repeating-conic-gradient(var(--working) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+}
+.card-sheen::before {
+  inset-inline: 0;
+  opacity: 0.25;
+}
+.card-sheen::after {
+  left: 0;
+  width: 25%;
+  opacity: 0.9;
+  transform: translateX(-100%);
+  animation: card-scan 2.8s steps(56) infinite;
+}
+@keyframes card-scan {
+  to {
+    transform: translateX(400%);
+  }
+}
+
+/*
+ * The creatures' loops (creature.js), as in the app: each pose draws two frames,
+ * a and b, shown one at a time in whole steps like a pixel sprite. Working marches,
+ * waiting waves twice then rests, idle lets its "z" come and go, and the awake ones
+ * blink now and then. Frame a stands alone under reduced motion.
+ */
+.creature {
+  display: block;
+  flex: none;
+}
+.creature [data-frame="b"],
+.creature [data-frame="lid"] {
+  visibility: hidden;
+}
+.creature [data-frame] {
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+  animation-delay: var(--creature-phase, 0s);
+}
+.creature[data-pose="working"] [data-frame="a"] {
+  animation-name: creature-first-half;
+  animation-duration: 0.6s;
+}
+.creature[data-pose="working"] [data-frame="b"] {
+  animation-name: creature-second-half;
+  animation-duration: 0.6s;
+}
+.creature[data-pose="waiting"] [data-frame="a"] {
+  animation-name: creature-wave-a;
+  animation-duration: 2.4s;
+}
+.creature[data-pose="waiting"] [data-frame="b"] {
+  animation-name: creature-wave-b;
+  animation-duration: 2.4s;
+}
+.creature[data-pose="idle"] [data-frame="a"] {
+  animation-name: creature-first-half;
+  animation-duration: 3.2s;
+}
+.creature[data-pose="idle"] [data-frame="b"] {
+  animation-name: creature-second-half;
+  animation-duration: 3.2s;
+}
+.creature [data-frame="lid"] {
+  animation-name: creature-blink;
+  animation-duration: 4.5s;
+}
+@keyframes creature-first-half {
+  0% {
+    visibility: visible;
+  }
+  50% {
+    visibility: hidden;
+  }
+}
+@keyframes creature-second-half {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+@keyframes creature-wave-a {
+  0%,
+  16%,
+  32% {
+    visibility: visible;
+  }
+  8%,
+  24% {
+    visibility: hidden;
+  }
+}
+@keyframes creature-wave-b {
+  0%,
+  16%,
+  32% {
+    visibility: hidden;
+  }
+  8%,
+  24% {
+    visibility: visible;
+  }
+}
+@keyframes creature-blink {
+  0% {
+    visibility: visible;
+  }
+  3.3% {
+    visibility: hidden;
+  }
 }
 .s-card.flash {
   animation: flash 1.2s ease-out;
@@ -591,15 +801,8 @@ li a {
 .s-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-}
-.avatar {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: 6px;
-  image-rendering: pixelated;
 }
 .s-title {
   flex: 1;
@@ -621,25 +824,28 @@ li a {
   gap: 8px;
   min-width: 0;
 }
+/* A badge is a filled label with no border: a border means a control you can press. */
 .state {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: none;
   padding: 1px 6px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--fg) 7%, transparent);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--fg-2);
 }
 .state::before {
   content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
+  width: 6px;
+  height: 6px;
   background: currentColor;
+}
+.state .since {
+  color: var(--fg-3);
 }
 .state.working::before {
   background: var(--working);
@@ -649,7 +855,7 @@ li a {
 }
 .state.waiting {
   color: var(--waiting-fg);
-  box-shadow: inset 0 0 0 1px var(--waiting-border);
+  background: color-mix(in oklch, var(--waiting) 15%, transparent);
 }
 .state.waiting::before {
   background: var(--waiting);
@@ -730,9 +936,6 @@ li a {
   .option:hover {
     background: color-mix(in oklch, var(--card), var(--fg) 5%);
   }
-  .chip:hover {
-    background: color-mix(in oklch, var(--waiting-surface), var(--fg) 5%);
-  }
 }
 .s-meta {
   min-width: 0;
@@ -784,16 +987,20 @@ li a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip,
+  .waiter-button,
   .enter {
     animation: fade 150ms linear;
   }
   .s-card.flash,
-  .cursor {
+  .cursor,
+  .creature [data-frame] {
     animation: none;
   }
-  .needs-strip,
-  .options {
+  .card-sheen::after {
+    display: none;
+  }
+  .options,
+  .hovercard {
     transition: none;
   }
   @keyframes fade {
@@ -1101,7 +1308,7 @@ kbd {
 }
 @media (hover: hover) {
   .copy:hover {
-    background: oklch(0.96 0.005 250 / 0.08);
+    background: oklch(0.96 0.006 165 / 0.08);
   }
 }
 .code pre {

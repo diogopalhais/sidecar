@@ -17,14 +17,15 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://diogopalhais.xyz/ward/" />
     <meta property="og:image" content="https://diogopalhais.xyz/ward/images/screenshot-dark.png" />
-    <meta property="og:image:width" content="2400" />
-    <meta property="og:image:height" content="1640" />
-    <meta property="og:image:alt" content="Ward with sample sessions in three project columns, the waiting ones in amber." />
+    <meta property="og:image:width" content="3420" />
+    <meta property="og:image:height" content="2128" />
+    <meta property="og:image:alt" content="Ward with sample sessions, the waiting ones in orange, and a pixel creature for each session." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://diogopalhais.xyz/ward/" />
-    <meta name="theme-color" content="#f8f9fb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8faf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="images/ward-favicon.png" type="image/png" />
+    <link rel="preload" href="vendor/pixelify-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="main.js"></script>
   </head>
@@ -34,7 +35,7 @@
     <header class="nav wrap">
       <a class="brand" href="#" aria-label="Ward, top of page">
         <img class="ward" src="images/ward-24-watch.png" data-size="24" width="18" height="24" alt="" />
-        <span>Ward</span>
+        <span class="wordmark">Ward</span>
       </a>
       <nav aria-label="Page">
         <a href="#features">Features</a>
@@ -79,10 +80,12 @@
 
           <div class="panel" id="panel">
             <div class="panel-head">
-              <span class="panel-brand"><img class="ward" id="panel-ward" src="images/ward-16-watch.png" data-size="16" width="12" height="16" alt="" />Ward</span>
-              <span class="panel-counts mono" id="counts" aria-live="polite"></span>
+              <div class="panel-status">
+                <p class="panel-say" id="counts" aria-live="polite"></p>
+                <div class="waiters" id="waiters" role="group" aria-label="Sessions waiting on you"></div>
+              </div>
+              <span class="panel-brand"><img class="ward" id="panel-ward" src="images/ward-16-watch.png" data-size="16" width="12" height="16" alt="" /><span class="wordmark">Ward</span></span>
             </div>
-            <div class="needs-strip" id="strip" aria-label="Sessions that need you"></div>
             <div class="cards" id="cards"></div>
           </div>
         </div>
@@ -257,7 +260,7 @@ pnpm dev</code></pre>
 
     <footer class="wrap footer-wrap">
       <div class="footer">
-      <span class="brand small"><img class="ward" src="images/ward-16-watch.png" data-size="16" width="12" height="16" alt="" />Ward</span>
+      <span class="brand small"><img class="ward" src="images/ward-16-watch.png" data-size="16" width="12" height="16" alt="" /><span class="wordmark">Ward</span></span>
       <span>MIT licence. Not made by or affiliated with Anthropic.</span>
         <a href="https://github.com/diogopalhais/ward">Source on GitHub</a>
       </div>

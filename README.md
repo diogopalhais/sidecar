@@ -8,7 +8,7 @@ The control panel for Claude Code on your Mac. It sits beside your terminal and 
 
 **Website:** [diogopalhais.xyz/ward](https://diogopalhais.xyz/ward/), with a live demo.
 
-<a href="https://diogopalhais.xyz/ward/"><img alt="Ward's website: the headline &quot;Know which session needs you&quot;, and a terminal with the Ward panel beside it, where a session that asks to deploy is amber with Yes and No buttons" src="docs/images/website-dark.png"></a>
+<a href="https://diogopalhais.xyz/ward/"><img alt="Ward's website: the headline &quot;Every session, the whole day, and what needs you&quot;, and a terminal with the Ward panel beside it, where a session that asks to deploy is orange, with Yes and No buttons and its creature waving in the panel's header" src="docs/images/website-dark.png"></a>
 
 ## Features
 

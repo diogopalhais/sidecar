@@ -1,6 +1,6 @@
 // Ward's landing page: the live demo, with the logo's mood, and the copy button.
-// No build step: this file and vendor/hashvatar.js are served as they are.
-import { renderHashvatar } from "./vendor/hashvatar.js";
+// No build step: this file and creature.js are served as they are.
+import { creature } from "./creature.js";
 
 const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => reduceQuery.matches;
@@ -104,11 +104,7 @@ const el = (tag, cls, text) => {
   return node;
 };
 
-function avatar(canvas, hash, size, animated) {
-  canvas.width = canvas.height = size;
-  canvas.style.width = canvas.style.height = `${size}px`;
-  return renderHashvatar(canvas, { hash, size, mode: "dither", dotScale: 2, animated: animated && !reduced() });
-}
+const poseOf = (state) => (state === "working" ? "working" : state === "waiting" ? "waiting" : "idle");
 
 const fmtWait = (ms) => {
   const s = Math.floor(ms / 1000);
@@ -117,13 +113,10 @@ const fmtWait = (ms) => {
 
 function startPanel() {
   const cardsEl = document.getElementById("cards");
-  const strip = document.getElementById("strip");
   const counts = document.getElementById("counts");
+  const waiters = document.getElementById("waiters");
   const panelWard = document.getElementById("panel-ward");
   if (!cardsEl) return;
-
-  const stripInner = el("div");
-  strip.append(stripInner);
 
   const timers = new Set();
   const later = (fn, ms) => {
@@ -146,8 +139,7 @@ function startPanel() {
     card.tabIndex = -1;
     card.setAttribute("aria-label", s.title);
     const top = el("div", "s-top");
-    const av = el("canvas", "avatar");
-    av.setAttribute("aria-hidden", "true");
+    const av = creature(s.id, "idle", 28);
     top.append(av, el("span", "s-title", s.title), el("span", "s-age", s.age));
     const line = el("div", "s-line");
     const state = el("span", "state");
@@ -159,22 +151,26 @@ function startPanel() {
     options.append(optionsInner);
     const meta = el("div", "s-meta");
     s.meta.forEach((m) => meta.append(el("span", null, m)));
-    card.append(top, line, text, options, meta);
+    // A working card's strip of moving dots, as in the app.
+    const sheen = el("span", "card-sheen");
+    sheen.setAttribute("aria-hidden", "true");
+    card.append(sheen, top, line, text, options, meta);
     cardsEl.append(card);
-    cards.set(s.id, { s, card, av, state, what, text, options, optionsInner, stopAvatar: null, status: null, waitingSince: 0, step: 0 });
+    cards.set(s.id, { s, card, av, state, what, text, options, optionsInner, status: null, waitingSince: 0, step: 0 });
   }
 
   function setStatus(id, status) {
     const c = cards.get(id);
-    const wasWorking = c.status?.state === "working";
     c.status = status;
     const { card, state, what, text, options, optionsInner } = c;
     const waiting = status.state === "waiting";
 
     card.classList.toggle("is-waiting", waiting);
+    card.classList.toggle("is-working", status.state === "working");
     state.className = `state ${status.state}`;
     if (waiting) c.waitingSince = performance.now();
-    state.textContent = waiting ? `waiting ${fmtWait(0)}` : status.state;
+    state.replaceChildren(status.state);
+    if (waiting) state.append(el("span", "since", fmtWait(0)));
 
     what.replaceChildren();
     text.hidden = status.state !== "idle";
@@ -198,11 +194,12 @@ function startPanel() {
     }
     options.inert = !waiting;
 
-    // The avatar swirls while the session works, as in the app.
-    const working = status.state === "working";
-    if (!c.stopAvatar || working !== wasWorking) {
-      c.stopAvatar?.();
-      c.stopAvatar = avatar(c.av, c.s.id, 20, working);
+    // The creature's pose is the session's state.
+    const pose = poseOf(status.state);
+    if (c.av.dataset.pose !== pose) {
+      const next = creature(c.s.id, pose, 28);
+      c.av.replaceWith(next);
+      c.av = next;
     }
     render();
   }
@@ -211,35 +208,46 @@ function startPanel() {
     const all = [...cards.values()];
     const n = (st) => all.filter((c) => c.status?.state === st).length;
     const waiting = n("waiting");
-    counts.innerHTML =
-      (waiting ? `<span class="w">${waiting} waiting</span> · ` : "") + `${n("working")} working · ${n("idle")} idle`;
+    const working = n("working");
+    // One line, as in the app's header. While sessions wait, their creatures take its place on screen,
+    // and the line stays for screen readers.
+    counts.textContent = waiting
+      ? `${waiting} ${waiting === 1 ? "session waits" : "sessions wait"} on you`
+      : working
+        ? `${working} working`
+        : "All quiet";
+    counts.classList.toggle("sr-only", waiting > 0);
     // The panel's ward glows while a session waits.
     setMood(panelWard, waiting ? "alert" : "watch");
 
-    // The "Needs you" strip.
+    // Each waiting session's creature waves in the header. Hover it for what it asks; click it to show the card.
     const waitingCards = all.filter((c) => c.status?.state === "waiting");
     const have = new Set(waitingCards.map((c) => c.s.id));
-    for (const chip of [...stripInner.children]) if (!have.has(chip.dataset.id)) chip.remove();
+    for (const w of [...waiters.children]) if (!have.has(w.dataset.id)) w.remove();
     for (const c of waitingCards) {
-      if (stripInner.querySelector(`[data-id="${c.s.id}"]`)) continue;
-      const chip = el("button", "chip");
-      chip.type = "button";
-      chip.dataset.id = c.s.id;
-      chip.setAttribute("aria-label", `${c.s.title} needs you. Show it.`);
-      const av = el("canvas", "avatar");
-      av.setAttribute("aria-hidden", "true");
-      av.style.borderRadius = "4px";
-      chip.append(av, el("span", "t", c.s.title), el("span", "mono", "0s"));
-      avatar(av, c.s.id, 14, false);
-      chip.addEventListener("click", () => {
+      if (waiters.querySelector(`[data-id="${c.s.id}"]`)) continue;
+      const wrap = el("span", "waiter");
+      wrap.dataset.id = c.s.id;
+      const b = el("button", "waiter-button");
+      b.type = "button";
+      b.setAttribute("aria-label", `${c.s.title} waits on you: ${c.status.detail}. Show it.`);
+      b.append(creature(c.s.id, "waiting", 14));
+      b.addEventListener("click", () => {
         c.card.classList.remove("flash");
         void c.card.offsetWidth; // restart the animation
         c.card.classList.add("flash");
         c.card.querySelector(".option")?.focus();
       });
-      stripInner.append(chip);
+      const info = el("span", "hovercard");
+      info.setAttribute("aria-hidden", "true");
+      const head = el("span", "hc-head");
+      head.append(el("span", "hc-title", c.s.title), el("span", "hc-time mono", "0s"));
+      const ask = el("span", "hc-ask");
+      ask.append(el("span", "kind", c.status.kind), document.createTextNode(c.status.detail));
+      info.append(head, ask);
+      wrap.append(b, info);
+      waiters.append(wrap);
     }
-    strip.classList.toggle("has-items", waitingCards.length > 0);
 
     // The terminal tab of a project with a waiting session gets a dot.
     for (const tab of document.querySelectorAll(".term-tab[data-tab]")) {
@@ -252,9 +260,10 @@ function startPanel() {
     for (const c of cards.values()) {
       if (c.status?.state !== "waiting") continue;
       const t = fmtWait(performance.now() - c.waitingSince);
-      c.state.textContent = `waiting ${t}`;
-      const chip = stripInner.querySelector(`[data-id="${c.s.id}"] .mono`);
-      if (chip) chip.textContent = t;
+      const since = c.state.querySelector(".since");
+      if (since) since.textContent = t;
+      const time = waiters.querySelector(`[data-id="${c.s.id}"] .hc-time`);
+      if (time) time.textContent = t;
     }
   }, 1000);
 
