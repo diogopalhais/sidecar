@@ -115,8 +115,17 @@ function Totals({ snapshot, now }: { snapshot: Snapshot; now: number }) {
           }
           label={`${count(sessions.length)} ${sessions.length === 1 ? "session" : "sessions"}`}
           title={`The sessions shown, live and ended today: ${states.join(", ") || "none"}`}
+          wrap
           value={
-            states.length ? <span className={cn(waitingNow > 0 && "text-status-waiting-foreground")}>{states[0]}</span> : "none"
+            states.length ? (
+              // Every state's count, the first (waiting, when any) in its colour: the header's sentence leaves the counts to this tile.
+              <>
+                <span className={cn(waitingNow > 0 && "text-status-waiting-foreground")}>{states[0]}</span>
+                {states.length > 1 && <span className="font-normal text-muted-foreground"> · {states.slice(1).join(" · ")}</span>}
+              </>
+            ) : (
+              "none"
+            )
           }
         />
         <Tile
@@ -184,14 +193,14 @@ function Group({ title, className, children }: { title: string; className?: stri
   );
 }
 
-function Tile(props: { graphic: ReactNode; label: ReactNode; value: ReactNode; title?: string }) {
-  const { graphic, label, value, title } = props;
+function Tile(props: { graphic: ReactNode; label: ReactNode; value: ReactNode; title?: string; wrap?: boolean }) {
+  const { graphic, label, value, title, wrap } = props;
   return (
     <div title={title} className="flex min-w-0 items-center gap-2.5">
       {graphic}
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-[11px] leading-4 text-subtle-foreground">{label}</span>
-        <span className="truncate text-[13px] leading-[18px] font-medium text-foreground tabular-nums">{value}</span>
+        <span className={cn("text-[13px] leading-[18px] font-medium text-foreground tabular-nums", wrap ? "line-clamp-2" : "truncate")}>{value}</span>
       </div>
     </div>
   );

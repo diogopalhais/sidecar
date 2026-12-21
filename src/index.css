@@ -55,10 +55,22 @@ body {
 }
 
 /*
- * A working card carries a faint band of its state colour that drifts left
- * to right, about once every 2.4 seconds: live work reads at a glance, even
- * from the corner of your eye. It moves with transform only, inside its own
- * clipped layer, and it stops under reduced motion (the tint stays).
+ * Dithering, as in the logo: a colour in 2 px dots instead of a fade. Set the
+ * colour with --dither (default: the text colour). 50% is a checkerboard; 25%
+ * is one dot in four.
+ */
+.dither-50 {
+  background: repeating-conic-gradient(var(--dither, currentColor) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+}
+.dither-25 {
+  background: conic-gradient(var(--dither, currentColor) 0 25%, transparent 0) 0 0 / 4px 4px;
+}
+
+/*
+ * A working card carries a faint band of green dots that drifts left to right,
+ * about once every 2.4 seconds: live work reads at a glance, even from the
+ * corner of your eye. It moves with transform only, inside its own clipped
+ * layer, and it stops under reduced motion.
  */
 .card-sheen {
   position: absolute;
@@ -71,13 +83,9 @@ body {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 60%;
-  background: linear-gradient(
-    100deg,
-    transparent,
-    color-mix(in oklch, var(--status-working) 9%, transparent) 50%,
-    transparent
-  );
+  width: 45%;
+  opacity: 0.2;
+  background: conic-gradient(var(--status-working) 0 25%, transparent 0) 0 0 / 4px 4px;
   animation: card-sheen 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes card-sheen {
@@ -85,12 +93,27 @@ body {
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(170%);
+    transform: translateX(240%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .card-sheen::before {
     animation: none;
     opacity: 0;
+  }
+}
+
+/* A working session's creature sways a pixel up and down; still under reduced motion. */
+.creature-sway {
+  animation: creature-sway 1.2s steps(1) infinite;
+}
+@keyframes creature-sway {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .creature-sway {
+    animation: none;
   }
 }

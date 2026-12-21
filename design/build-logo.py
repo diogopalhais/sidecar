@@ -8,8 +8,8 @@ it (105 x 140). Run this after changing either, from the repo root:
     python3 design/build-logo.py      (needs Pillow and numpy)
 
 It writes two kinds of picture, each in three moods (the eye recoloured only):
-  - plain: the art scaled down smoothly, for 32 px and below (app header, tab
-    icon, the website's small logos). Dithering would turn to noise there.
+  - plain: the art scaled down smoothly, for 32 px and below (the app's header
+    and tab icon, the website's small logos). Dithering would turn to noise there.
   - dithered: the art in six colours with an 8 x 8 ordered dither, for 48 px and
     up (the empty state, the website's install section, the README).
 Every file is drawn at twice its display size, for Retina screens.
@@ -136,12 +136,12 @@ def main() -> None:
     docs = ROOT / "docs" / "images"
     for folder in (app, site, docs):
         folder.mkdir(parents=True, exist_ok=True)
-    for old in list(app.glob("ward-crest-*.png")) + list(site.glob("ward-crest-*.png")):
+    for old in list(app.glob("ward-crest-*.png")) + list(app.glob("ward-24-*.png")) + list(site.glob("ward-crest-*.png")):
         old.unlink()
 
     moods = {name: mood(name) for name in ("watch", "alert", "sleep")}
     for name, img in moods.items():
-        plain(img, 48).save(app / f"ward-24-{name}.png")  # the header, 24 px tall
+        plain(img, 64).save(app / f"ward-32-{name}.png")  # the header, 32 px tall
         dithered(img, 96).save(app / f"ward-48-{name}.png")  # the empty state, 48 px tall
         square(plain(img, 64), 64).save(app / f"ward-favicon-{name}.png")  # the tab icon, 32 px
     plain(moods["watch"], 48).save(site / "ward-24-watch.png")

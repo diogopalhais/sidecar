@@ -1,7 +1,7 @@
 import { Bot, ChevronRight, ClipboardList, FastForward, FilePen, GitBranch, Server, ShieldOff, Volume2, VolumeOff, X, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Project, PullRequest, PullRequests, Service, Session, SessionState } from "../core/types.ts";
-import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
+import { Creature, poseOf } from "@/components/creature/creature";
 import { Ward, setWardFavicon, type WardMood } from "@/components/ward/ward";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { StatusBadge } from "@/components/status-badge/status-badge";
@@ -36,32 +36,50 @@ export function App() {
   const keys = useShortcuts();
   useOutsideLinks();
   const [starting, setStarting] = useState(false);
-  const mood: WardMood = waiting > 0 ? "alert" : count("working") === 0 ? "sleep" : "watch";
+  const working = count("working");
+  const mood: WardMood = waiting > 0 ? "alert" : working === 0 ? "sleep" : "watch";
   useEffect(() => setWardFavicon(mood), [mood]);
+  // One sentence beside the ward says what its mood means. The counts by state are in the Sessions totals.
+  const headline =
+    waiting > 0
+      ? `${waiting} ${waiting === 1 ? "session waits" : "sessions wait"} on you`
+      : working > 0
+        ? `${working} ${working === 1 ? "session" : "sessions"} working`
+        : sessions.length > 0
+          ? "All quiet"
+          : "";
+  const projects = (snapshot?.projects ?? []).filter((project) => topLevel.some((s) => s.projectKey === project.key));
+  const [grid, columns] = useColumns();
+  const lanes = planLanes(
+    projects,
+    (project) => topLevel.filter((s) => s.projectKey === project.key).flatMap((s) => withChildren(s, family)).length,
+    columns,
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <h1 className="-my-1 -ml-1 flex shrink-0 items-center gap-1 text-[13px] font-semibold">
-          <Ward size={24} mood={mood} />
+      {/* On a narrow window the sentence takes its own line, so it is never cut off. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+        <h1 className="-my-1 -ml-0.5 flex shrink-0 items-center gap-2 font-brand text-[20px] leading-none font-semibold">
+          <Ward size={32} mood={mood} />
           Ward
           <DevMarker />
         </h1>
-        <p aria-live="polite" className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-subtle-foreground tabular-nums">
-          {snapshot ? (
-            <>
-              {waiting > 0 && <span className="text-status-waiting-foreground">{waiting} waiting · </span>}
-              {waiting === 0 && count("working") === 0 && count("idle") > 0
-                ? `${count("idle")} idle · all quiet`
-                : `${count("working")} working · ${count("idle")} idle`}
-              {count("background") > 0 && ` · ${count("background")} background`}
-            </>
-          ) : null}
+        <p
+          aria-live="polite"
+          className={cn(
+            "order-last w-full min-w-0 truncate text-[13px] font-medium tabular-nums min-[30rem]:order-none min-[30rem]:w-auto min-[30rem]:flex-1",
+            waiting > 0 ? "text-status-waiting-foreground" : "text-muted-foreground",
+          )}
+        >
+          {headline}
         </p>
+        <div className="ml-auto flex items-center gap-3">
         <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
         <ShortcutsButton open={keys.help} onToggle={() => keys.setHelp(!keys.help)} />
         {snapshot && <SoundToggle on={snapshot.sound} />}
+        </div>
       </div>
       {starting && <NewSessionPanel now={now} onDone={() => setStarting(false)} />}
       {keys.help && <ShortcutsHelp />}
@@ -86,27 +104,30 @@ export function App() {
         {snapshot && sessions.length === 0 && (
           <div className="px-2 py-16 text-center">
             <Ward size={48} mood="sleep" className="mx-auto mb-3" />
-            <p className="font-medium">No Claude Code sessions running</p>
-            <p className="mt-1 text-subtle-foreground">Start claude in a terminal and it appears here. Quiet for now.</p>
+            <p className="font-medium">All quiet</p>
+            <p className="mt-1 text-subtle-foreground">No sessions run. They show here as soon as Claude Code starts in any terminal.</p>
           </div>
         )}
 
-        {/* Project groups share the width in columns of at least 20rem. Their order
-            never changes; only the number of columns follows the width. */}
+        {/* Projects in columns of at least 20rem: see planLanes. */}
         <Family.Provider value={family}>
           <SessionServicesProvider services={snapshot?.services ?? []}>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-x-4">
-            {snapshot?.projects
-              .filter((project) => topLevel.some((s) => s.projectKey === project.key))
-              .map((project) => (
-                <ProjectSection
-                  key={project.key}
-                  project={project}
-                  rows={topLevel.filter((s) => s.projectKey === project.key)}
-                  prs={snapshot.prs}
-                  services={snapshot.services}
-                  now={now}
-                />
+          <div ref={grid} className="grid items-start gap-x-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+            {snapshot &&
+              lanes.map((lane) => (
+                <div key={lane.items[0]?.key} className={cn("flex min-w-0 flex-col", lane.span === 2 && "col-span-2")}>
+                  {lane.items.map((project) => (
+                    <ProjectSection
+                      key={project.key}
+                      project={project}
+                      rows={topLevel.filter((s) => s.projectKey === project.key)}
+                      prs={snapshot.prs}
+                      services={snapshot.services}
+                      now={now}
+                      wide={lane.span === 2}
+                    />
+                  ))}
+                </div>
               ))}
           </div>
           </SessionServicesProvider>
@@ -140,7 +161,7 @@ function DevMarker() {
   return (
     <span
       title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
-      className="ml-1.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] font-normal text-primary"
+      className="ml-0.5 inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
     >
       <span className="shrink-0">dev</span>
       <span className="min-w-0 truncate">· {branch}</span>
@@ -168,6 +189,54 @@ function useOutsideLinks() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, []);
+}
+
+/** How many columns of at least 20rem, 16 px apart, fit the element's width. */
+function useColumns() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(1);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setColumns(Math.max(1, Math.floor((el.clientWidth + 16) / (320 + 16))));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, columns] as const;
+}
+
+/** A project with this many sessions takes two columns, when three or more fit. */
+const WIDE_AT = 5;
+
+/**
+ * Places projects in columns. A project with many sessions takes two columns
+ * and shows its sessions side by side; the others stack in the remaining
+ * columns, each going to the column with the fewest sessions so far, so short
+ * projects share a column and no column runs far below the rest.
+ *
+ * The plan counts sessions, never measures heights: opening or folding a card
+ * never moves a project. A project moves only when a session starts or ends,
+ * or the window changes width. Within a column, projects keep their order.
+ */
+function planLanes<T>(items: T[], size: (item: T) => number, columns: number) {
+  const sizes = items.map(size);
+  const wide = new Set<number>();
+  for (const i of sizes.map((_, i) => i).filter((i) => (sizes[i] ?? 0) >= WIDE_AT).sort((a, b) => (sizes[b] ?? 0) - (sizes[a] ?? 0))) {
+    if (2 * (wide.size + 1) <= columns - 1) wide.add(i);
+  }
+  type Lane = { span: 1 | 2; first: number; items: T[]; load: number };
+  const lanes: Lane[] = [...wide].map((i) => ({ span: 2, first: i, items: [items[i] as T], load: Math.ceil((sizes[i] ?? 0) / 2) + 1 }));
+  const singles: Lane[] = Array.from({ length: columns - 2 * wide.size }, () => ({ span: 1, first: Infinity, items: [], load: 0 }));
+  items.forEach((item, i) => {
+    if (wide.has(i)) return;
+    const lane = singles.reduce((a, b) => (b.load < a.load ? b : a));
+    if (!lane.items.length) lane.first = i;
+    lane.items.push(item);
+    lane.load += (sizes[i] ?? 0) + 1;
+  });
+  return [...lanes, ...singles].filter((l) => l.items.length).sort((a, b) => a.first - b.first);
 }
 
 /** Sessions started from inside another live session, by the key of that session. */
@@ -212,8 +281,8 @@ function projectServices(project: Project, sessions: Session[], services: Servic
  * header still counts what waits on you. Each tab's count turns amber when it
  * holds something that waits on you, so a hidden tab never hides it.
  */
-function ProjectSection(props: { project: Project; rows: Session[]; prs: PullRequests; services: Service[]; now: number }) {
-  const { project, rows, prs, services, now } = props;
+function ProjectSection(props: { project: Project; rows: Session[]; prs: PullRequests; services: Service[]; now: number; wide?: boolean }) {
+  const { project, rows, prs, services, now, wide } = props;
   const [open, setOpen] = useOpen(`ward.project.${project.key}`, true);
   const [stored, setTab] = useStored<ProjectTab>(`ward.project.tab.${project.key}`, "agents", PROJECT_TABS);
   const family = useContext(Family);
@@ -257,11 +326,11 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
     .join(" · ");
 
   return (
-    // One surface per project, so its header, tabs and cards read as one group.
+    // One surface per project, a shade off the page, so its header, tabs and cards read as one group.
     // Cards inside are rounded-lg (10px); 6px of padding makes the outer corner 16px.
     <section
       aria-labelledby={`p-${project.key}`}
-      className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-1.5 dark:bg-foreground/[0.025]"
+      className="mt-4 min-w-0 rounded-2xl border border-border bg-foreground/[0.025] p-1.5"
     >
       <h2 id={`p-${project.key}`} className={cn("flex min-w-0 items-center gap-1 px-0.5 pt-0.5", open && "pb-1.5")}>
         <button
@@ -330,11 +399,26 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
             </TabList>
           )}
           <TabPanel value="agents">
-            <ul className="flex flex-col gap-1">
-              {active.map((s) => (
-                <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
-              ))}
-            </ul>
+            {wide ? (
+              // Two columns of sessions, filled in turn, so a big project is half as tall.
+              <div className="grid grid-cols-2 items-start gap-1">
+                {[0, 1].map((column) => (
+                  <ul key={column} className="flex min-w-0 flex-col gap-1">
+                    {active
+                      .filter((_, i) => i % 2 === column)
+                      .map((s) => (
+                        <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
+                      ))}
+                  </ul>
+                ))}
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {active.map((s) => (
+                  <Row key={s.key} session={s} now={now} pr={prFor(s, project.repo, prs.items)} />
+                ))}
+              </ul>
+            )}
             {quiet.length > 0 && (
               <QuietSessions open={quietOpen} onOpenChange={setQuietOpen} sessions={quiet}>
                 <ul className="flex flex-col gap-1">
@@ -382,9 +466,9 @@ function QuietSessions(props: { open: boolean; onOpenChange: (open: boolean) => 
           aria-hidden
           className={cn("shrink-0 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
         />
-        <span aria-hidden className="flex shrink-0 -space-x-1">
+        <span aria-hidden className="flex shrink-0 gap-0.5">
           {sessions.slice(0, 4).map((s) => (
-            <AgentAvatar key={s.key} hash={s.key} size={14} className="ring-2 ring-background" />
+            <Creature key={s.key} hash={s.key} size={14} />
           ))}
         </span>
         <span className="min-w-0 truncate">
@@ -414,7 +498,7 @@ function NeedsYou({ sessions, now }: { sessions: Session[]; now: number }) {
             aria-label={`${s.title}: ${kind}, waiting ${duration(now - s.stateSince)}`}
             className="inline-flex h-7 max-w-[min(100%,13rem)] min-w-0 items-center gap-1.5 rounded-md border border-status-waiting/40 bg-status-waiting-surface pr-2 pl-1.5 text-[12px] transition-[background-color] hover:bg-status-waiting/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
           >
-            <AgentAvatar hash={s.key} size={14} />
+            <Creature hash={s.key} pose="waiting" size={14} />
             <span className="min-w-0 truncate text-foreground">{s.title}</span>
             <span className="shrink-0 font-mono text-[11px] text-status-waiting-foreground tabular-nums">{duration(now - s.stateSince)}</span>
           </button>
@@ -482,14 +566,13 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         "enter relative rounded-lg transition-colors duration-200",
         // The card the keyboard acts on.
         "outline-ring/60 has-[[data-shortcut=fold]:focus-visible]:outline-1",
-        nested && "rounded-md border border-border",
-        // Each state has its own surface and edge, so a glance down the list reads every agent:
-        // green and moving while it works, amber when it needs you, blue when it is done.
-        "before:pointer-events-none before:absolute before:inset-y-2 before:left-1.5 before:z-10 before:w-[3px] before:rounded-full",
-        s.state === "working" && "bg-status-working-surface before:bg-status-working before:animate-pulse motion-reduce:before:animate-none",
-        s.state === "waiting" && "bg-status-waiting-surface ring-1 ring-status-waiting/30 ring-inset before:bg-status-waiting",
-        s.state === "idle" && "bg-status-idle-surface/70 before:bg-status-idle/70",
-        s.state === "background" && "bg-muted/70 before:bg-subtle-foreground/40",
+        // Only a session that waits on you is tinted, so the orange stands out. The others are
+        // plain cards: the creature's pose, the status word and, while it works, a band of
+        // green dots crossing the card say the rest. A session started inside another is a
+        // plain row on its parent's card, on the thread line.
+        nested ? "rounded-md" : "border border-border bg-card",
+        s.state === "waiting" && "border border-status-waiting/40 bg-status-waiting-surface",
+        s.state === "background" && !nested && "bg-muted/60",
         ended && "opacity-60",
       )}
     >
@@ -505,7 +588,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         />
       )}
 
-      <div className={cn("pointer-events-none relative", nested ? "py-2 pr-2.5 pl-3.5" : "py-2.5 pr-3 pl-4")}>
+      <div className={cn("pointer-events-none relative", nested ? "py-1.5 pr-2 pl-2.5" : "py-2.5 pr-3 pl-3.5")}>
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -524,15 +607,15 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
               className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
             />
           </button>
-          <AgentAvatar hash={s.key} size={nested ? 16 : 20} animated={s.state === "working"} className={cn(ended && "grayscale")} />
+          <Creature hash={s.key} pose={poseOf(s.state)} size={nested ? 14 : 28} className={cn(!nested && "-my-1", ended && "grayscale")} />
           <p className="min-w-0 flex-1 truncate font-medium">{s.title}</p>
           {!open && children.length > 0 && (
             <span
               title={`${children.length} ${children.length === 1 ? "session" : "sessions"} started here: ${children.map((c) => c.title).join(", ")}`}
-              className="flex shrink-0 -space-x-1"
+              className="flex shrink-0 gap-0.5"
             >
               {children.slice(0, 3).map((c) => (
-                <AgentAvatar key={c.key} hash={c.key} size={14} className="ring-2 ring-background" />
+                <Creature key={c.key} hash={c.key} pose={poseOf(c.state)} size={14} />
               ))}
             </span>
           )}
@@ -600,7 +683,10 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
             {s.activity && !ended && <RunningAgents sessionKey={s.key} agents={s.activity.agents} now={now} />}
 
             {children.length > 0 && (
-              <ul aria-label={`Sessions started by ${s.title}`} className="pointer-events-auto relative mt-2 flex flex-col gap-1">
+              <ul
+                aria-label={`Sessions started by ${s.title}`}
+                className="pointer-events-auto relative mt-2 ml-1 flex flex-col gap-1 border-l-2 border-border pl-2"
+              >
                 {children.map((c) => (
                   <Row key={c.key} session={c} now={now} nested />
                 ))}

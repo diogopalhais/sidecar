@@ -5,7 +5,7 @@
 import { Server, Square } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Service, ServiceStarter } from "../core/types.ts";
-import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
+import { Creature } from "@/components/creature/creature";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration, fullTime } from "./format.ts";
@@ -195,7 +195,7 @@ function Who({ starter: st }: { starter: ServiceStarter }) {
           title={`${name}${st.jobId ? `\nJob ${st.jobId}` : ""}\nShow this session's card`}
           className="inline-flex min-w-0 items-baseline gap-1.5 rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
         >
-          <AgentAvatar hash={st.sessionKey} size={12} className="shrink-0 self-center" />
+          <Creature hash={st.sessionKey} size={14} className="self-center" />
           <span className="truncate">{name}</span>
         </button>
       ) : (

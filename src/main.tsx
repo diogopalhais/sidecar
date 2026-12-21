@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+// The wordmark's pixel type, bundled so it works offline.
+import "@fontsource/pixelify-sans/latin-600.css";
 import "./index.css";
 
 // The app was first Sidecar, then Collie, and kept folds and open panels under

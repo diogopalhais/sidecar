@@ -6,7 +6,7 @@ import {
   ChainOfThoughtHeader,
   ChainOfThoughtStep,
 } from "@/components/chain-of-thought/chain-of-thought";
-import { AgentAvatar } from "@/components/agent-avatar/agent-avatar";
+import { Creature } from "@/components/creature/creature";
 import { ToolCallChip, type ToolCallState } from "@/components/tool-call-chip/tool-call-chip";
 import { duration, time } from "./format.ts";
 import { useOpen } from "./Progress.tsx";
@@ -23,7 +23,7 @@ export function RunningAgents({ sessionKey, agents, now }: { sessionKey: string;
       {running.map((a) => (
         <li key={a.id} className="flex min-w-0 items-baseline gap-2 text-[12px]">
           {a.kind === "subagent" ? (
-            <AgentAvatar hash={`${sessionKey}:${a.id}`} size={12} animated className="self-center" />
+            <Creature hash={`${sessionKey}:${a.id}`} pose="working" size={14} className="self-center" />
           ) : (
             <span aria-hidden className="neon-status-breathe mx-[3px] size-1.5 shrink-0 self-center bg-current text-status-working" />
           )}

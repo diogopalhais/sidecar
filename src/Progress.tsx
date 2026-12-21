@@ -65,18 +65,22 @@ export function Progress({ sessionKey, progress }: { sessionKey: string; progres
   );
 }
 
-/** One short bar per step: done, in progress or to do. The count beside it carries the same news in words. */
+/**
+ * One short bar per step, dithered like the logo: done is solid, in progress a
+ * green checkerboard, to do a sparse grid of dots. The count beside it carries
+ * the same news in words.
+ */
 function Segments({ steps }: { steps: Step[] }) {
   return (
-    <span aria-hidden className="mx-0.5 flex h-1 w-16 shrink-0 gap-px overflow-hidden rounded-full">
+    <span aria-hidden className="mx-0.5 flex h-1 w-16 shrink-0 gap-px overflow-hidden">
       {steps.map((step) => (
         <span
           key={step.id}
           className={cn(
             "h-full flex-1",
             step.status === "completed" && "bg-muted-foreground",
-            step.status === "in_progress" && "neon-status-breathe bg-current text-status-working",
-            step.status === "pending" && "bg-border",
+            step.status === "in_progress" && "dither-50 text-status-working",
+            step.status === "pending" && "dither-25 text-subtle-foreground",
           )}
         />
       ))}

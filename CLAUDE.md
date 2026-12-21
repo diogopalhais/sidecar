@@ -6,7 +6,7 @@ The control panel for Claude Code on this Mac. It has three jobs, and every feat
 
 1. **Each session:** where it stands. Its state, current tool, progress, changes, cost, context and what Claude reports.
 2. **Everything at once:** the state of all of it. Today's totals and plan limits, each project's sessions, repo and services, and the global panels (insights, scheduled tasks, services, setup, skills).
-3. **What needs you, and acting on it:** waiting sessions turn amber and join the Needs you strip, and every common action (answer, reply, stop, commit and push, close, start) works from the window, also from the keyboard.
+3. **What needs you, and acting on it:** waiting sessions turn orange and join the Needs you strip, and every common action (answer, reply, stop, commit and push, close, start) works from the window, also from the keyboard.
 
 Alerts are one part of the app, not the whole of it: describe Ward as a control panel, not as a notifier.
 
