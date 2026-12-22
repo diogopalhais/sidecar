@@ -171,9 +171,9 @@ export interface Session {
  */
 export interface FileChanges {
   /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
-  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; outside: boolean; root?: string }[]; // root: its repo; outside: in no git repo
+  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; unpushed?: boolean; outside: boolean; root?: string; copy?: boolean }[]; // unpushed: committed, and not on the remote; root: its repo; outside: in no git repo; copy: another worktree lists the same file
   more?: number; // changed files beyond those listed
-  ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
+  ahead?: number; // commits not yet pushed, each counted once, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
 }
 

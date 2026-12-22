@@ -1,15 +1,17 @@
 import type { FileChanges, Session } from "../core/types.ts";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
+import { act } from "./Actions.tsx";
 import { useOpen } from "./Progress.tsx";
 import { FileTree } from "@/components/file-tree/file-tree";
 
-/** One line for the fold's header: "25 edited · 23 uncommitted · 2 unpushed" (commits). */
+/** One line for the fold's header: "25 edited · 23 uncommitted · 2 commits not pushed". */
 export function changesSummary(files: FileChanges) {
+  const listed = files.edited.filter((f) => !f.copy);
   const uncommitted = files.edited.filter((f) => f.uncommitted).length;
   return [
-    `${files.edited.length + (files.more ?? 0)} edited`,
+    `${listed.length + (files.more ?? 0)} edited`,
     uncommitted > 0 && `${uncommitted} uncommitted`,
-    files.ahead ? `${files.ahead} unpushed` : false,
+    files.ahead ? `${files.ahead} ${files.ahead === 1 ? "commit" : "commits"} not pushed` : false,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -17,9 +19,9 @@ export function changesSummary(files: FileChanges) {
 
 /**
  * Changes: every file the session changed, as a folder tree, with how far each one got:
- * uncommitted, committed or pushed.
+ * uncommitted, not pushed, pushed, or committed when the repo has no remote. A click opens the file.
  */
-export function Changes({ session: s }: { session: Session }) {
+export function Changes({ session: s, onError }: { session: Session; onError: (m: string) => void }) {
   const [open, setOpen] = useOpen(`ward.fold.files.${s.key}`, false);
   const files = s.files;
   if (!files) return null;
@@ -32,13 +34,17 @@ export function Changes({ session: s }: { session: Session }) {
       </ChainOfThoughtHeader>
       <ChainOfThoughtContent list={false}>
         <FileTree
-          files={files.edited.map((f) => ({
+          files={files.edited.filter((f) => !f.copy).map((f) => ({
             label: f.label,
             title: f.path,
-            status: f.uncommitted ? "uncommitted" : f.outside ? "not in git" : f.pushed ? "pushed" : "committed",
+            status: f.uncommitted ? "uncommitted" : f.outside ? "not in git" : f.pushed ? "pushed" : f.unpushed ? "not pushed" : "committed",
             strong: f.uncommitted,
           }))}
           strongLabel="uncommitted"
+          onOpen={async (path) => {
+            const error = await act(s.key, { action: "openFile", path });
+            if (error) onError(error);
+          }}
         />
         {files.more && <p className="mt-1.5 text-[11px] text-subtle-foreground">and {files.more} more</p>}
       </ChainOfThoughtContent>

@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { promisify } from "node:util";
-import { gitState, repoRoot, type GitState } from "./git.ts";
+import { commonDir, gitState, isWithin, repoRoot, type GitState } from "./git.ts";
 import { parseGithubRemote } from "./repo.ts";
 import { ownerOf } from "./owner.ts";
 import type { OtherSession, ShellRun } from "./shell.ts";
@@ -46,8 +46,30 @@ export async function sessionWork(
       remote: meta.remote, repo: meta.repo, sha: meta.sha, base: meta.base, worktree: meta.worktree,
     });
   }
-  return out.length ? out : undefined;
+  const shown = await withoutMerged(out);
+  return shown.length ? shown : undefined;
 }
+
+/**
+ * Leaves out a branch merged on this Mac into one that is listed too: its commits go
+ * on from there, so it has no step of its own. One that is on the remote stays, since
+ * it can have a pull request.
+ */
+async function withoutMerged(all: RepoWork[]): Promise<RepoWork[]> {
+  const keep = await Promise.all(
+    all.map(async (w) => {
+      if (w.uncommitted || w.sha || !w.head || isBase(w)) return true;
+      for (const o of all) {
+        if (o === w || !o.head || !isBase(o) || (await commonDir(o.root)) !== (await commonDir(w.root))) continue;
+        if (await isWithin(o.root, w.head, o.head)) return false;
+      }
+      return true;
+    }),
+  );
+  return all.filter((_, i) => keep[i]);
+}
+
+const isBase = (w: RepoWork) => !!w.branch && (w.base ? w.branch === w.base : /^(main|master)$/.test(w.branch));
 
 interface Meta {
   remote: boolean;

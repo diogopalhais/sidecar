@@ -782,7 +782,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
 
             {s.reports && <Reports sessionKey={s.key} reports={s.reports} />}
 
-            <Changes session={s} />
+            <Changes session={s} onError={fail} />
 
             <SessionPrs session={s} now={now} />
 

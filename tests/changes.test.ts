@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileChanges } from "../core/files.ts";
+import { needsEditor } from "../core/editor.ts";
 import { toSync } from "../core/sync.ts";
+import { sessionWork } from "../core/work.ts";
 import { TranscriptReader } from "../core/transcript.ts";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -121,4 +123,45 @@ test("the transcript gives the Bash calls from its start and the changes of its 
   await appendFile(sub, done("4", 33) + use("5", "Write", { file_path: "/sub/no.ts" }, 34) + done("5", 35, true));
   await r.update();
   assert.deepEqual([...r.edited], ["/sub/b.ts"]);
+});
+
+test("a commit that two worktrees hold counts once, and so do its files", async () => {
+  const dir = await repo(true);
+  const dev = `${dir}-dev`;
+  git(dir, "worktree", "add", "-q", "-b", "feat", dev);
+  const from = Date.now() - 1000;
+  await writeFile(join(dev, "old.ts"), "b\n");
+  await writeFile(join(dev, "new.ts"), "1\n");
+  git(dev, "add", ".");
+  git(dev, "commit", "-qm", "one");
+  const shell = [{ paths: [dir, dev], from, to: Date.now() + 1000 }];
+  let now = Date.now();
+  const look = async () => {
+    now += 60_000;
+    const files = (await fileChanges(dir, new Set(), shell, now))!;
+    const work = await sessionWork(dir, files, shell, from, now);
+    return { ahead: files.ahead, list: files.edited.filter((f) => !f.copy).map((f) => f.path).sort(), work: work?.map((w) => [w.branch, w.ahead]) };
+  };
+  // Before the merge, the files are where the commit is checked out.
+  const before = await look();
+  assert.deepEqual([before.ahead, before.list], [1, [join(dev, "new.ts"), join(dev, "old.ts")]]);
+  assert.ok(before.work!.some(([branch, ahead]) => branch === "feat" && ahead === 1));
+
+  git(dir, "merge", "-q", "--ff-only", "feat");
+  assert.deepEqual(await look(), { ahead: 1, list: [join(dir, "new.ts"), join(dir, "old.ts")], work: [["main", 1]] });
+
+  git(dir, "push", "-q");
+  assert.deepEqual(await look(), { ahead: 0, list: [join(dir, "new.ts"), join(dir, "old.ts")], work: [["main", 0]] });
+
+  // Each worktree has its own uncommitted copy.
+  await writeFile(join(dir, "old.ts"), "c\n");
+  await writeFile(join(dev, "old.ts"), "d\n");
+  shell[0]!.to = Date.now() + 1000;
+  assert.deepEqual((await look()).list, [join(dev, "old.ts"), join(dir, "new.ts"), join(dir, "old.ts")].sort());
+});
+
+test("a file whose default app would run it, or play it, opens in the editor", () => {
+  for (const path of ["/r/dev.sh", "/r/x.command", "/r/a.ts", "/r/a.mts"]) assert.ok(needsEditor(path, 0o644), path);
+  assert.ok(needsEditor("/r/bin/ward", 0o755));
+  for (const path of ["/r/a.tsx", "/r/README.md", "/r/logo.png", "/r/ports.env"]) assert.ok(!needsEditor(path, 0o644), path);
 });

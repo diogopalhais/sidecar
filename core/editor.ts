@@ -4,6 +4,8 @@
 // Apps open with `open -b`, so an editor works without its command on the PATH.
 
 import { execFile } from "node:child_process";
+import { realpath, stat } from "node:fs/promises";
+import { extname } from "node:path";
 import { promisify } from "node:util";
 import { loadSettings, saveSettings } from "./settings.ts";
 
@@ -71,4 +73,37 @@ export async function openInEditor(path: string) {
   if (current === SYSTEM.id) await run("open", [path], { timeout: 10_000 });
   else if (KNOWN.some((k) => k.id === current)) await run("open", ["-b", current, path], { timeout: 10_000 });
   else await run(current, [path], { timeout: 10_000 }); // a command from older settings
+}
+
+// Files that `open` runs instead of showing.
+const RUNS = /^\.(sh|zsh|bash|fish|command|tool|terminal|app|workflow|action|jar|pkg|mpkg|scpt|applescript)$/i;
+// TypeScript: macOS takes these for video, so their default app is a video player.
+const NOT_VIDEO = /^\.[mc]?ts$/i;
+
+/** Whether a file must open as text in the editor, not in its default app. Exported for tests. */
+export function needsEditor(path: string, mode: number) {
+  const ext = extname(path);
+  return RUNS.test(ext) || NOT_VIDEO.test(ext) || (mode & 0o111) !== 0;
+}
+
+/**
+ * Opens a file in the Mac's default app for its type. A script or program opens in the
+ * editor, because its default app would run it. So does a file with no default app.
+ */
+export async function openFile(path: string) {
+  const target = await realpath(path).catch(() => undefined);
+  const info = target ? await stat(target) : undefined;
+  if (!target || !info) throw new Error("That file is no longer there.");
+  if (!info.isFile()) throw new Error("That is not a file.");
+  if (!needsEditor(target, info.mode)) {
+    try {
+      await run("open", [target], { timeout: 10_000 });
+      return;
+    } catch {
+      // no app is set for this type
+    }
+  }
+  const { current } = await editors();
+  if (current === SYSTEM.id) await run("open", ["-t", target], { timeout: 10_000 }); // the default text editor
+  else await openInEditor(target);
 }

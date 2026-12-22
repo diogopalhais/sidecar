@@ -23,6 +23,8 @@ export interface GitState {
   behind?: number;
   /** When each unpushed commit was made, in ms; read only when there are some. */
   aheadTimes?: number[];
+  /** Those commits, so that one checked out in two worktrees counts once. */
+  aheadIds?: string[];
 }
 
 const cache = new Map<string, { at: number; state: Promise<GitState | undefined> }>();
@@ -37,6 +39,41 @@ export function repoRoot(dir: string): Promise<string | undefined> {
       () => undefined,
     );
     roots.set(dir, hit);
+  }
+  return hit;
+}
+
+const commons = new Map<string, Promise<string>>();
+
+/** What names a repo across its worktrees: the git folder they share. */
+export function commonDir(root: string): Promise<string> {
+  let hit = commons.get(root);
+  if (!hit) {
+    hit = run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, timeout: 4000 }).then(
+      (r) => r.stdout.trim() || root,
+      () => (commons.delete(root), root),
+    );
+    commons.set(root, hit);
+  }
+  return hit;
+}
+
+const within = new Map<string, Promise<boolean>>();
+
+/** True when commit `a` is in the history of commit `b`. Commits do not change, so each answer is kept. */
+export function isWithin(root: string, a: string, b: string): Promise<boolean> {
+  if (a === b) return Promise.resolve(true);
+  const key = `${a} ${b}`;
+  let hit = within.get(key);
+  if (!hit) {
+    hit = run("git", ["merge-base", "--is-ancestor", a, b], { cwd: root, timeout: 4000 }).then(
+      () => true,
+      (error: { code?: unknown }) => {
+        if (error.code !== 1) within.delete(key); // 1 says no; anything else is a failure
+        return false;
+      },
+    );
+    within.set(key, hit);
   }
   return hit;
 }
@@ -62,8 +99,10 @@ async function read(cwd: string): Promise<GitState | undefined> {
       state.ahead = Number((await run("git", ["rev-list", "--count", ...range], opts)).stdout) || 0;
     }
     if (state.ahead) {
-      const log = await run("git", ["log", "--format=%ct", ...range], opts).catch(() => undefined);
-      state.aheadTimes = log?.stdout.split("\n").filter(Boolean).map((t) => Number(t) * 1000);
+      const log = await run("git", ["log", "--format=%H %ct", ...range], opts).catch(() => undefined);
+      const commits = log?.stdout.split("\n").filter(Boolean).map((l) => l.split(" "));
+      state.aheadTimes = commits?.map(([, at]) => Number(at) * 1000);
+      state.aheadIds = commits?.map(([id]) => id!);
     }
     return state;
   } catch {
@@ -102,6 +141,8 @@ export interface Commits {
   made: Commit[];
   /** Files in commits that are on no remote. */
   unpushed: Set<string>;
+  /** Files in those commits that the folder has checked out: a worktree also sees the other worktrees' branches. */
+  here: Set<string>;
   remote: boolean;
 }
 
@@ -115,24 +156,25 @@ export function commitsSince(git: GitState, since: number, now = Date.now()): Pr
   const sig = [git.branch, git.head, git.ahead].join();
   const hit = commitCache.get(key);
   if (hit && hit.sig === sig && now - hit.at < COMMITS_TTL) return hit.value;
-  const value = readCommits(git, since).catch(() => ({ made: [], unpushed: new Set<string>(), remote: false }));
+  const value = readCommits(git, since).catch(() => ({ made: [], unpushed: new Set<string>(), here: new Set<string>(), remote: false }));
   commitCache.set(key, { at: now, sig, value });
   return value;
 }
 
 async function readCommits({ root, head }: GitState, since: number): Promise<Commits> {
-  if (!head) return { made: [], unpushed: new Set(), remote: false };
+  if (!head) return { made: [], unpushed: new Set(), here: new Set(), remote: false };
   const opts = { cwd: root, timeout: 8000, maxBuffer: 32 * 1024 * 1024 };
   const log = async (...which: string[]) => {
     const args = ["-c", "core.quotePath=false", "log", "--format=%x01%ct", "--name-only", "--no-renames", "-n", String(MAX_COMMITS), ...which];
     return parseLog((await run("git", args, opts)).stdout, root);
   };
   const remote = !!(await run("git", ["remote"], opts)).stdout.trim();
-  const [made, local] = await Promise.all([
+  const [made, here, local] = await Promise.all([
     log(`--since=${Math.floor(since / 1000)}`, "--branches", "--reflog", "HEAD"),
+    log(`--since=${Math.floor(since / 1000)}`, "HEAD"),
     remote ? log("--branches", "HEAD", "--not", "--remotes") : [],
   ]);
-  return { made, unpushed: new Set(local.flatMap((c) => c.files)), remote };
+  return { made, unpushed: new Set(local.flatMap((c) => c.files)), here: new Set(here.flatMap((c) => c.files)), remote };
 }
 
 /** Reads `git log --format=%x01%ct --name-only`. */

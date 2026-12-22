@@ -11,7 +11,7 @@ import { useScrollFade } from "@/lib/scroll-fade";
 export interface TreeFile {
   /** Path segments are split on "/". A leading "/" or "~" is kept as the first folder. */
   label: string;
-  /** Full path, shown on hover. */
+  /** Full path, shown on hover and given to onOpen. */
   title?: string;
   /** Text at the end of the row, such as "uncommitted". */
   status?: string;
@@ -59,7 +59,7 @@ function compact(node: Node): Node {
   return node;
 }
 
-export function FileTree({ files, strongLabel, className }: { files: TreeFile[]; strongLabel: string; className?: string }) {
+export function FileTree({ files, strongLabel, onOpen, className }: { files: TreeFile[]; strongLabel: string; onOpen: (path: string) => void; className?: string }) {
   const tree = useMemo(() => buildTree(files), [files]);
   const scroll = useScrollFade<HTMLDivElement>();
   return (
@@ -72,33 +72,45 @@ export function FileTree({ files, strongLabel, className }: { files: TreeFile[];
         className,
       )}
     >
-      <Level node={tree} depth={0} strongLabel={strongLabel} />
+      <Level node={tree} depth={0} strongLabel={strongLabel} onOpen={onOpen} />
     </div>
   );
 }
 
-function Level({ node, depth, strongLabel }: { node: Node; depth: number; strongLabel: string }) {
+function Level({ node, depth, strongLabel, onOpen }: { node: Node; depth: number; strongLabel: string; onOpen: (path: string) => void }) {
   const folders = [...node.folders.values()].sort((a, b) => a.name.localeCompare(b.name));
   const files = [...node.files].sort((a, b) => a.label.localeCompare(b.label));
   return (
     <ul className={cn("flex flex-col", depth > 0 && "ml-[7px] border-l border-border pl-2")}>
       {folders.map((f) => (
-        <FolderRow key={f.path} node={f} depth={depth} strongLabel={strongLabel} />
+        <FolderRow key={f.path} node={f} depth={depth} strongLabel={strongLabel} onOpen={onOpen} />
       ))}
       {files.map((f) => (
-        <li key={f.title ?? f.label} title={f.title} className="flex h-6 min-w-0 items-center gap-1.5 pl-[18px] text-[12px]">
-          <File size={12} strokeWidth={1.75} aria-hidden className="shrink-0 text-subtle-foreground" />
-          <span className={cn("min-w-0 flex-1 truncate font-mono text-[11px]", f.strong ? "text-foreground" : "text-muted-foreground")}>
-            {f.label}
-          </span>
-          {f.status && <span className="shrink-0 pr-1 font-mono text-[11px] text-subtle-foreground">{f.status}</span>}
+        <li key={f.title ?? f.label}>
+          <button
+            type="button"
+            onClick={() => onOpen(f.title ?? f.label)}
+            title={`${f.title ?? f.label}\nClick to open`}
+            className="group flex h-6 w-full min-w-0 items-center gap-1.5 rounded-sm pl-[18px] text-left text-[12px] transition-[background-color] hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          >
+            <File size={12} strokeWidth={1.75} aria-hidden className="shrink-0 text-subtle-foreground" />
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate font-mono text-[11px] transition-[color] group-hover:text-foreground",
+                f.strong ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {f.label}
+            </span>
+            {f.status && <span className="shrink-0 pr-1 font-mono text-[11px] text-subtle-foreground">{f.status}</span>}
+          </button>
         </li>
       ))}
     </ul>
   );
 }
 
-function FolderRow({ node, depth, strongLabel }: { node: Node; depth: number; strongLabel: string }): ReactNode {
+function FolderRow({ node, depth, strongLabel, onOpen }: { node: Node; depth: number; strongLabel: string; onOpen: (path: string) => void }): ReactNode {
   const [open, setOpen] = useState(true);
   const Icon = open ? FolderOpen : Folder;
   return (
@@ -124,7 +136,7 @@ function FolderRow({ node, depth, strongLabel }: { node: Node; depth: number; st
           </span>
         )}
       </button>
-      {open && <Level node={node} depth={depth + 1} strongLabel={strongLabel} />}
+      {open && <Level node={node} depth={depth + 1} strongLabel={strongLabel} onOpen={onOpen} />}
     </li>
   );
 }

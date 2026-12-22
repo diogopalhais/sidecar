@@ -274,7 +274,7 @@ export function demoSnapshot(): Snapshot {
           edited: [
             { path: "/Users/me/projects/site/README.md", label: "README.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
             { path: "/Users/me/projects/site/docs/install.md", label: "docs/install.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
-            { path: "/Users/me/projects/site/package.json", label: "package.json", uncommitted: false, outside: false },
+            { path: "/Users/me/projects/site/package.json", label: "package.json", uncommitted: false, unpushed: true, outside: false },
             { path: "/Users/me/notes/readme-ideas.md", label: "~/notes/readme-ideas.md", uncommitted: false, outside: true },
           ],
         },

@@ -27,7 +27,7 @@ import { runningApp } from "./running.ts";
 import { localRepo, parseGithubRemote } from "./repo.ts";
 import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
-import { editors, openInEditor } from "./editor.ts";
+import { editors, openFile, openInEditor } from "./editor.ts";
 import { readJobs } from "./jobs.ts";
 import { ServiceScanner, type FoundService } from "./services.ts";
 import { exitChoice, keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
@@ -204,6 +204,13 @@ export class Watcher {
 
   async openPlan(key: string) {
     await openInEditor((await this.planOf(key)).plan.path);
+  }
+
+  /** Opens a file from the session's Changes list. Only a file on that list is accepted. */
+  async openChanged(key: string, path: string) {
+    const s = this.tracked.get(key)?.session;
+    if (!s?.files?.edited.some((f) => f.path === path)) throw new Error("That file is not in this session's changes any more.");
+    await openFile(path);
   }
 
   private async planOf(key: string) {

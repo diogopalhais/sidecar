@@ -419,6 +419,7 @@ function ward(): Plugin {
             if (body?.action === "hidePlan") return watcher.hidePlan(key);
             if (body?.action === "openPlan") return watcher.openPlan(key);
             if (body?.action === "close") return watcher.close(key);
+            if (body?.action === "openFile" && typeof body.path === "string") return watcher.openChanged(key, body.path);
             if (body?.action === "run") return watcher.runLocal(key);
             throw new Error("Unknown action.");
           })

@@ -9,7 +9,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { commitsSince, gitState, repoRoot, type GitState } from "./git.ts";
+import { commitsSince, commonDir, gitState, repoRoot, type GitState } from "./git.ts";
 import { ownerOf } from "./owner.ts";
 import type { OtherSession, ShellRun } from "./shell.ts";
 import type { FileChanges } from "./types.ts";
@@ -26,7 +26,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     !root ? path.replace(home, "~") : root === own ? relative(root, path) : `${basename(root)}/${relative(root, path)}`;
 
   // Edit and Write: every file, committed or not.
-  const files = await Promise.all(
+  const files: FileChanges["edited"] = await Promise.all(
     [...edited].map(async (raw) => {
       const path = await real(resolve(cwd, raw));
       const root = await repoRoot(dirname(path));
@@ -73,6 +73,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     if (!git) continue;
     const { unpushed, remote } = await commitsSince(git, since, now);
     f.pushed = remote && !unpushed.has(f.path);
+    f.unpushed = (remote && !f.pushed) || undefined;
   }
 
   // Unpushed commits: in the repos of edited files, and in Bash repos when a commit was made during a run.
@@ -83,13 +84,20 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
   }
   let ahead: number | undefined;
   const unpushedIn: string[] = [];
+  const counted = new Set<string>();
   for (const root of roots) {
-    const n = (await gitState(root, now))?.ahead;
-    if (n !== undefined) ahead = (ahead ?? 0) + n;
+    const git = await gitState(root, now);
+    const n = git?.ahead;
+    if (n !== undefined) {
+      // Two worktrees can hold the same commit, such as after a local merge.
+      ahead = (ahead ?? 0) + (git!.aheadIds ? git!.aheadIds.filter((id) => !counted.has(id)).length : n);
+      for (const id of git!.aheadIds ?? []) counted.add(id);
+    }
     if (n) unpushedIn.push(root.replace(home, "~"));
   }
   if (!files.length && !ahead) return undefined;
-  const rank = (f: { uncommitted: boolean; pushed: boolean }) => (f.uncommitted ? 0 : f.pushed ? 2 : 1);
+  await markCopies(files, own, since, now);
+  const rank = (f: { uncommitted: boolean; pushed?: boolean }) => (f.uncommitted ? 0 : f.pushed ? 2 : 1);
   files.sort((a, b) => rank(a) - rank(b)); // the work still to do is never cut
   return {
     ahead,
@@ -97,6 +105,27 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     edited: files.slice(0, MAX_LIST),
     more: files.length > MAX_LIST ? files.length - MAX_LIST : undefined,
   };
+}
+
+/**
+ * One committed file shows once, though every worktree of its repo lists it: in the folder that has the
+ * commit checked out, the session's own first. The others are marked as copies. An uncommitted file is
+ * never a copy, since each worktree has its own.
+ */
+async function markCopies(files: FileChanges["edited"], own: string | undefined, since: number, now: number) {
+  const best = new Map<string, { file: FileChanges["edited"][number]; score: number }>();
+  for (const f of files) {
+    const git = f.root && !f.uncommitted ? await gitState(f.root, now) : undefined;
+    if (!git) continue;
+    const key = `${await commonDir(f.root!)}\0${relative(f.root!, f.path)}`;
+    const score = ((await commitsSince(git, since, now)).here.has(f.path) ? 2 : 0) + (f.root === own ? 1 : 0);
+    const hit = best.get(key);
+    if (hit && hit.score >= score) f.copy = true;
+    else {
+      if (hit) hit.file.copy = true;
+      best.set(key, { file: f, score });
+    }
+  }
 }
 
 /** The real path, through symlinks. A deleted file keeps its name under its folder's real path. */
