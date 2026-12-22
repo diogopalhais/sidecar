@@ -23,6 +23,7 @@ export const SHORTCUTS: [string, string][] = [
   ["1–9", "Pick that option of the prompt"],
   ["s", "Take the next step: start the plan, commit, push, create the PR… (merge: press twice)"],
   ["r", "Reply"],
+  ["l", "Run the project locally, or open it when it runs"],
   ["j", "Open the session's terminal pane"],
   ["n", "New session in the same project"],
   [".", "Stop the turn (press twice)"],
@@ -117,7 +118,7 @@ export function useShortcuts() {
         return;
       }
 
-      if (!["a", "d", "s", "r", "j", "n", "."].includes(key) && !/^[1-9]$/.test(key)) return;
+      if (!["a", "d", "s", "r", "j", "l", "n", "."].includes(key) && !/^[1-9]$/.test(key)) return;
       e.preventDefault();
       setMessage(undefined); // a note from the last key must not stay up after this one
       if (!card) return say("Pick a session first: press ↓");
@@ -170,6 +171,12 @@ export function useShortcuts() {
           const jump = buttons(card, "jump")[0];
           if (jump) jump.click();
           else say("This session has no iTerm or Rex pane to open");
+          return;
+        }
+        case "l": {
+          const run = buttons(card, "run")[0];
+          if (run) run.click();
+          else say(card.querySelector("[data-starting]") ? "The project is starting" : "This project has no command to run it locally");
           return;
         }
         case "n": {

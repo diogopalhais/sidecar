@@ -744,7 +744,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
 
         <Summary session={s} />
         {!ended && <WorkFlow session={s} idle={idle} quiet={!!s.plan || !!s.suggestion} onError={fail} />}
-        <SessionServices sessionKey={s.key} />
+        <SessionServices session={s} nested={nested} onError={fail} />
         {s.state === "waiting" && jumpable && <MenuChoices session={s} onError={fail} onJump={jump} />}
 
         {open && (

@@ -2,13 +2,15 @@
 // started each one and how. A service whose session ended is a leftover: the
 // list says so, so you can find what still runs and why.
 
-import { Server, Square } from "lucide-react";
+import { Play, Server, Square } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Service, ServiceStarter } from "../core/types.ts";
+import { runningApp } from "../core/running.ts";
+import type { LocalRun, Service, ServiceStarter, Session } from "../core/types.ts";
 import { Creature } from "@/components/creature/creature";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
 import { duration, fullTime } from "./format.ts";
+import { act } from "./Actions.tsx";
 import { reveal } from "./reveal.ts";
 
 const SHOW_PORTS = 2;
@@ -255,6 +257,7 @@ function home(path: string) {
   return path.replace(/^\/Users\/[^/]+/, "~");
 }
 
+const All = createContext<Service[]>([]);
 /** Services by the key of the live session that started them. */
 const BySession = createContext<Map<string, Service[]>>(new Map());
 
@@ -267,7 +270,11 @@ export function SessionServicesProvider({ services, children }: { services: Serv
     }
     return m;
   }, [services]);
-  return <BySession.Provider value={map}>{children}</BySession.Provider>;
+  return (
+    <All.Provider value={services}>
+      <BySession.Provider value={map}>{children}</BySession.Provider>
+    </All.Provider>
+  );
 }
 
 /** The services a live session started. */
@@ -275,31 +282,83 @@ export function useSessionServices(sessionKey: string): Service[] {
   return useContext(BySession).get(sessionKey) ?? [];
 }
 
-/** The services a session started, on its card: each opens its first port in the browser. */
-export function SessionServices({ sessionKey }: { sessionKey: string }) {
-  const items = useSessionServices(sessionKey);
-  if (!items.length) return null;
+/**
+ * What runs for a session, on its card: the services it started and its own
+ * project, however that was started. Each opens its first port in the browser.
+ * While the project does not run, a button runs it.
+ */
+export function SessionServices({ session: s, nested, onError }: { session: Session; nested: boolean; onError: (m: string) => void }) {
+  const started = useSessionServices(s.key);
+  const all = useContext(All);
+  // A session inside another leaves its project to its parent's card.
+  const run = s.state === "ended" || nested ? undefined : s.run;
+  const app = run ? runningApp(run, all) : [];
+  const items = [...started, ...app.filter((v) => !started.some((o) => o.id === v.id))];
+  const canRun = run && !app.length;
+  if (!items.length && !canRun) return null;
   return (
-    <ul aria-label="Services this session started" className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
-      {items.map((s) => (
-        <li key={s.id} className="min-w-0">
-          <ServiceChip service={s} />
+    <ul aria-label="Running locally" className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+      {items.map((v) => (
+        <li key={v.id} className="min-w-0">
+          <ServiceChip service={v} shortcut={v.id === app[0]?.id} />
         </li>
       ))}
+      {canRun && (
+        <li>
+          <RunButton session={s} run={run} onError={onError} />
+        </li>
+      )}
     </ul>
   );
 }
 
-function ServiceChip({ service: s }: { service: Service }) {
+/** A server that does not listen after this long has failed, or never will: its tab says why. */
+const START_LIMIT = 30_000;
+
+/** Runs the session's project in a new terminal tab. Once it listens on a port, its link takes this button's place. */
+function RunButton({ session: s, run, onError }: { session: Session; run: LocalRun; onError: (m: string) => void }) {
+  const [starting, setStarting] = useState(false);
+  useEffect(() => {
+    if (!starting) return;
+    const t = setTimeout(() => setStarting(false), START_LIMIT);
+    return () => clearTimeout(t);
+  }, [starting]);
+
+  async function click() {
+    setStarting(true);
+    const error = await act(s.key, { action: "run" });
+    if (error) {
+      setStarting(false);
+      onError(error);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={starting}
+      onClick={click}
+      data-shortcut="run"
+      data-starting={starting || undefined}
+      title={`Run this project on this Mac, in a new iTerm tab (l):\n\n${run.command}\n\nin ${home(run.dir)}`}
+      className="pointer-events-auto relative inline-flex h-6 items-center gap-1 rounded-md border border-border px-1.5 text-[12px] text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground disabled:hover:bg-transparent"
+    >
+      <Play size={11} strokeWidth={2} aria-hidden />
+      {starting ? "Starting…" : "Run locally"}
+    </button>
+  );
+}
+
+function ServiceChip({ service: s, shortcut }: { service: Service; shortcut: boolean }) {
   const port = s.ports[0];
   const url = `http://localhost:${port}`;
   const others = s.ports.slice(1);
   const title = [
-    `Open ${url}`,
+    `Open ${url}${shortcut ? " (l)" : ""}`,
     others.length > 0 && `Also listens on ${others.map((p) => `:${p}`).join(", ")}`,
     s.network && "Listens on every network interface",
     `\n${s.command}`,
-    "Stop it from Services at the top.",
+    s.stoppable && "Stop it from Services at the top.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -309,6 +368,7 @@ function ServiceChip({ service: s }: { service: Service }) {
       target="_blank"
       rel="noreferrer"
       title={title}
+      data-shortcut={shortcut ? "run" : undefined}
       className="pointer-events-auto relative inline-flex h-6 max-w-full min-w-0 items-baseline gap-1.5 pt-[3px] rounded-md border border-border bg-background/60 px-1.5 text-[12px] text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:bg-foreground/10"
     >
       <Server size={12} strokeWidth={2} aria-hidden className="shrink-0 self-center" />

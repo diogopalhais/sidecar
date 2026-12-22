@@ -21,6 +21,9 @@ import { hasPlan, readyPlan, saysStart, settlePlan, startPrompt } from "./plan-f
 import { firstSentence, suggestion } from "./suggest.ts";
 import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
 import { fileChanges } from "./files.ts";
+import { runInTab } from "./launch.ts";
+import { localRun } from "./run-local.ts";
+import { runningApp } from "./running.ts";
 import { localRepo, parseGithubRemote } from "./repo.ts";
 import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
@@ -90,6 +93,8 @@ export class Watcher {
   private dismissed = new Set<string>();
   /** Sessions closed from Ward: their cards go when they end, with no Dismiss. */
   private closing = new Set<string>();
+  /** Folders whose project Ward has just started: folder → when. */
+  private started = new Map<string, number>();
   private timer?: NodeJS.Timeout;
   private busy = false;
   private last = "";
@@ -259,6 +264,27 @@ export class Watcher {
     }
     if (services.length) await this.stopServices(services);
     void this.tick();
+  }
+
+  /** Runs the session's project on this Mac, in a new terminal tab, unless it runs already. */
+  async runLocal(key: string) {
+    const s = this.tracked.get(key)?.session;
+    if (!s || s.state === "ended") throw new Error("This session is no longer running.");
+    const project = await localRun(s.cwd);
+    if (!project) throw new Error("Ward found no command that runs this project.");
+    const { dir, command } = project;
+    // Two cards can share a folder, and a server takes a moment to listen.
+    if (Date.now() - (this.started.get(dir) ?? 0) < 15_000) throw new Error("It is starting. Look at its terminal tab.");
+    this.started.set(dir, Date.now());
+    try {
+      await this.scanServices();
+      const running = runningApp(project, this.found.map((f) => this.service(f)))[0];
+      if (running) throw new Error(`It runs already, on port ${running.ports[0]}.`);
+      await runInTab(dir, command);
+    } catch (error) {
+      this.started.delete(dir);
+      throw error;
+    }
   }
 
   /** Presses Esc in a working session, which stops its turn. */
@@ -634,6 +660,7 @@ export class Watcher {
       o !== t && o.reader ? [{ cwd: o.session.cwd, edited: o.reader.edited, shell: o.reader.shell }] : [],
     );
     s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now, others) : undefined;
+    s.run = s.kind === "bg" ? undefined : await localRun(s.cwd, now);
     s.plan = await readyPlan(entry.sessionId);
     s.planned = !!s.plan || (await hasPlan(entry.sessionId)) || undefined;
     if (s.plan && r?.lastPrompt && (r.lastPromptAt ?? 0) > s.plan.updatedAt && saysStart(r.lastPrompt)) {

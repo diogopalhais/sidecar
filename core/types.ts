@@ -156,6 +156,7 @@ export interface Session {
   plan?: ReadyPlan; // a plan the session wrote that you have not started
   planned?: boolean; // it wrote a plan, started or not
   work?: RepoWork[]; // where its changes are on the way to a merge, its own folder first
+  run?: LocalRun; // how to run its project on this Mac, when it can
   permissionMode?: string; // from hook events: "default", "plan", "acceptEdits", "auto", "bypassPermissions"
   job?: Job; // a background job's own record, for background sessions
   parentKey?: string; // the live session that started this one, found through the process tree
@@ -174,6 +175,13 @@ export interface FileChanges {
   more?: number; // changed files beyond those listed
   ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
+}
+
+/** The command that runs a project on this Mac. */
+export interface LocalRun {
+  dir: string; // where it runs
+  command: string; // "pnpm run dev"
+  script: string; // what a package.json script holds, such as "vite --host"; "" for a Makefile target
 }
 
 /** A plan file a session wrote for you to approve. */

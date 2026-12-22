@@ -331,6 +331,7 @@ export function demoSnapshot(): Snapshot {
         state: "idle",
         stateSince: now - 4 * min,
         cwd: "/Users/me/projects/notes-tool",
+        run: { dir: "/Users/me/projects/notes-tool", command: "pnpm run dev", script: "vite" },
         projectKey: "/Users/me/projects/notes-tool",
         projectName: "notes-tool",
         branch: "main",

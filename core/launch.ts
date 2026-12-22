@@ -1,6 +1,6 @@
-// Starts a Claude Code session in a folder: a new iTerm tab, then
-// `cd <folder> && claude` typed into its shell, so the tab keeps your shell
-// and profile and stays open when Claude exits. Also lists the folders you
+// Starts a Claude Code session, or a project's own dev command, in a folder: a
+// new iTerm tab, then `cd <folder> && <command>` typed into its shell, so the
+// tab keeps your shell and profile and stays open when the command exits. Also lists the folders you
 // used Claude Code in lately, from Claude Code's prompt history.
 
 import { execFile } from "node:child_process";
@@ -16,12 +16,15 @@ const HISTORY = join(homedir(), ".claude", "history.jsonl");
 /** Quotes a path for zsh: 'it'\''s' */
 export const shellQuote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
-export async function newSession(dir: string) {
+export const newSession = (dir: string) => runInTab(dir, "claude");
+
+/** Runs a command in a folder, in a new iTerm tab. The command goes to the shell as it is. */
+export async function runInTab(dir: string, command: string) {
   if (!isAbsolute(dir)) throw new Error("That folder is not a full path.");
   const info = await stat(dir).catch(() => undefined);
   if (!info?.isDirectory()) throw new Error("That folder no longer exists.");
   const bin = await it2();
-  if (!bin) throw new Error("iTerm's it2 command was not found: new sessions open in iTerm.");
+  if (!bin) throw new Error("iTerm's it2 command was not found: Ward opens new tabs in iTerm.");
   const it = async (...args: string[]) => (await run(bin, args, { timeout: 5000 })).stdout;
   const sessions = async () => new Set((await it("session", "list", "--format", "\\(session.id)")).split("\n").map((l) => l.trim()).filter(Boolean));
 
@@ -42,7 +45,7 @@ export async function newSession(dir: string) {
   }
   if (!id) throw new Error("iTerm opened no new tab.");
   await new Promise((r) => setTimeout(r, 300)); // let the shell start
-  await it("session", "run", "--session", id, `cd -- ${shellQuote(dir)} && claude`);
+  await it("session", "run", "--session", id, `cd -- ${shellQuote(dir)} && ${command}`);
   await it("session", "focus", id).catch(() => {}); // bring it to the front; not needed for it to run
 }
 
