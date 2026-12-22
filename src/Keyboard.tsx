@@ -21,6 +21,7 @@ export const SHORTCUTS: [string, string][] = [
   ["a", "Allow the prompt (plain Yes), or Ok a suggested next step"],
   ["d", "Deny the prompt (No)"],
   ["1–9", "Pick that option of the prompt"],
+  ["s", "Take the next step: start the plan, commit, push, create the PR… (merge: press twice)"],
   ["r", "Reply"],
   ["j", "Open the session's terminal pane"],
   ["n", "New session in the same project"],
@@ -116,7 +117,7 @@ export function useShortcuts() {
         return;
       }
 
-      if (!["a", "d", "r", "j", "n", "."].includes(key) && !/^[1-9]$/.test(key)) return;
+      if (!["a", "d", "s", "r", "j", "n", "."].includes(key) && !/^[1-9]$/.test(key)) return;
       e.preventDefault();
       setMessage(undefined); // a note from the last key must not stay up after this one
       if (!card) return say("Pick a session first: press ↓");
@@ -146,6 +147,16 @@ export function useShortcuts() {
           const deny = at === undefined ? undefined : options[at];
           if (deny) deny.click();
           else say(options.length ? "This prompt has no No option: press the option's number" : "Nothing to deny in this session");
+          return;
+        }
+        case "s": {
+          const steps = buttons(card, "next");
+          const next = steps.find((b) => b.closest("[aria-label='Plan ready to start']")) ?? steps[0];
+          if (!next) return say("No next step in this session now");
+          const armed = next.dataset.armed === "true";
+          const label = next.textContent;
+          next.click();
+          if (!armed && /^merge/i.test(label ?? "")) say("Press s again to merge");
           return;
         }
         case "r": {

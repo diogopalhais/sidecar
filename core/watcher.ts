@@ -11,11 +11,11 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { BranchPrs } from "./branch-prs.ts";
-import { sessionBranches } from "./branches.ts";
 import { GitHub } from "./github.ts";
 import { HookStore } from "./hooks.ts";
+import { sessionWork } from "./work.ts";
 import { readPlan } from "./plan.ts";
-import { readyPlan, saysStart, settlePlan, startPrompt } from "./plan-file.ts";
+import { hasPlan, readyPlan, saysStart, settlePlan, startPrompt } from "./plan-file.ts";
 import { firstSentence, suggestion } from "./suggest.ts";
 import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
 import { fileChanges } from "./files.ts";
@@ -413,7 +413,9 @@ export class Watcher {
       const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
       await this.checkRepos(shown);
       this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
-      this.branchPrs.setBranches([...this.tracked.values()].flatMap((t) => (t.session.state === "ended" ? [] : (t.session.branches ?? []))));
+      this.branchPrs.setBranches([...this.tracked.values()].flatMap(({ session: s }) =>
+        s.state === "ended" ? [] : (s.work ?? []).flatMap((w) => (w.repo && w.branch && w.sha ? [{ repo: w.repo, branch: w.branch, sha: w.sha }] : [])),
+      ));
       this.emit();
     } catch (error) {
       console.error("[ward] scan failed", error);
@@ -628,18 +630,19 @@ export class Watcher {
     s.recap = r?.recap;
     s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now) : undefined;
     s.plan = await readyPlan(entry.sessionId);
+    s.planned = !!s.plan || (await hasPlan(entry.sessionId)) || undefined;
     if (s.plan && r?.lastPrompt && (r.lastPromptAt ?? 0) > s.plan.updatedAt && saysStart(r.lastPrompt)) {
       await settlePlan(entry.sessionId, s.plan); // you typed it instead
       s.plan = undefined;
     }
-    s.branches = await sessionBranches(s.cwd, s.files, r?.shell, s.activeSince, now);
+    s.work = await sessionWork(s.cwd, s.files, r?.shell, s.activeSince, now);
 
     // While a session waits, read its menu from the screen, so the window can offer the same choices.
     s.menu = state === "waiting" && canAct(s) ? await this.readMenu(terminal) : undefined;
 
     if (state !== s.state) {
       // Its turn may have opened a PR or answered a review.
-      if (s.state === "working" && s.branches?.length) void this.branchPrs.refresh();
+      if (s.state === "working" && s.work?.length) void this.branchPrs.refresh();
       s.stateSince = s.state === "unknown" && state !== "waiting" ? entry.statusUpdatedAt ?? now : now;
       if (state === "waiting" && s.waiting) s.stateSince = s.waiting.since;
       s.state = state;

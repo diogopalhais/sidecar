@@ -13,16 +13,17 @@ import { hasRepoTab, ProjectRepo } from "./Repo.tsx";
 import { ChecksIcon, prStats } from "./Prs.tsx";
 import { useStored } from "./useStored.ts";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/tabs/tabs";
-import { CloseButton, CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion, SyncButton } from "./Actions.tsx";
+import { CloseButton, CompactButton, MenuChoices, ReplyBox, ReplyButton, StopButton, Suggestion } from "./Actions.tsx";
 import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
 import { Changes } from "./Changes.tsx";
-import { BranchesProvider, CreatePrButton, MergeButton, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
+import { WorkFlow } from "./Flow.tsx";
+import { BranchesProvider, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
 import { PlanCard } from "./Plan.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
-import { REVEAL, reveal } from "./reveal.ts";
+import { REPO_TAB, REVEAL, reveal } from "./reveal.ts";
 import { Services, SessionServices, SessionServicesProvider } from "./Services.tsx";
 import { ShortcutMessage, ShortcutsButton, ShortcutsHelp, useShortcuts } from "./Keyboard.tsx";
 import { NewSessionButton, NewSessionHeaderButton, NewSessionPanel } from "./NewSession.tsx";
@@ -122,7 +123,7 @@ export function App() {
 
         {/* Projects in columns wide enough for a 600 px session card: see useColumns and planLanes. */}
         <Family.Provider value={family}>
-          <BranchesProvider branches={snapshot?.branches ?? {}} error={snapshot?.branchesError}>
+          <BranchesProvider branches={snapshot?.branches ?? {}} main={snapshot?.prs.branches ?? {}} error={snapshot?.branchesError}>
           <SessionServicesProvider services={snapshot?.services ?? []}>
           <div ref={grid} className="grid items-start gap-x-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {snapshot &&
@@ -334,8 +335,15 @@ function ProjectSection(props: { project: Project; rows: Session[]; prs: PullReq
         setTab("agents");
       }
     };
+    const repo = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === project.key) setTab("repo");
+    };
     addEventListener(REVEAL, reveal);
-    return () => removeEventListener(REVEAL, reveal);
+    addEventListener(REPO_TAB, repo);
+    return () => {
+      removeEventListener(REVEAL, reveal);
+      removeEventListener(REPO_TAB, repo);
+    };
   });
 
   const local = project.local;
@@ -753,9 +761,6 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           {summaryOf(s) ? <span className="flex-1" /> : <Detail session={s} />}
           {s.state === "working" && jumpable && <StopButton session={s} onError={fail} />}
           {idle && contextHigh(s) && <CompactButton session={s} onError={fail} />}
-          {idle && <SyncButton session={s} onError={fail} />}
-          {idle && <CreatePrButton session={s} onError={fail} />}
-          {idle && <MergeButton session={s} onError={fail} />}
           {idle && !s.suggestion && !s.plan && !replying && (
             <ReplyButton
               onClick={() => {
@@ -768,6 +773,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         </div>
 
         <Summary session={s} />
+        {!ended && <WorkFlow session={s} idle={idle} quiet={!!s.plan || !!s.suggestion} onError={fail} />}
         <SessionServices sessionKey={s.key} />
         {s.state === "waiting" && jumpable && <MenuChoices session={s} onError={fail} onJump={jump} />}
 

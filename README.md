@@ -43,9 +43,10 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 
 - **Answer:** allow or deny permission prompts, answer questions, reply, compact, stop, or jump to the session's pane. When Claude asks to go ahead, the card shows what it will do, summarised by Claude Haiku, with an Ok button.
 - **Start a plan:** when a session has written a plan for you, its card shows the plan’s title and parts. Open it in your editor, ask for changes, or start it with one click.
-- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Create PR, once a branch is pushed, asks Claude to open its pull request. Merge, once GitHub allows it and every check is ok, asks Claude to check again and merge it. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
+- **Take the next step:** each card shows how far the work is (Planned, Changed, Committed, Pushed, PR, Merged) and one button for what comes next: commit, push, create the PR, update the branch, fix the checks, address the comments, mark it ready, merge, clean up. A menu holds the other steps that apply. Each one sends Claude a prompt you can read first, and Claude follows the repo's own rules. A merge asks for a second click. Every repo or worktree the session works in gets its own line.
+- **Close:** ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
 - **Start:** a new iTerm tab running `claude` in any project or recent folder. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
-- **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
+- **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `s` takes the next step, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
 
 Everything stays on your Mac. Ward asks GitHub for repo data through `gh`, and Claude Haiku for the Ok summaries through `claude`.
 

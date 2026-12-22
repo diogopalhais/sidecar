@@ -4,7 +4,7 @@
 // otherwise, and more often while GitHub or a check still works.
 
 import { graphql, message } from "./github.ts";
-import { branchKey } from "./pr.ts";
+import { branchKey } from "./flow.ts";
 import type { BranchStatus, MergeVerdict, PrCheck, PrComment, PrDetail, SessionBranch } from "./types.ts";
 
 const EVERY_MS = 3 * 60_000;
@@ -14,7 +14,7 @@ const MIN_GAP_MS = 20_000; // a focus refresh never runs closer than this
 const MAX_TEXT = 600;
 
 const PRS = `pullRequests(headRefName: $BRANCH, first: 5, orderBy: { field: CREATED_AT, direction: DESC }) { nodes {
-  number url title state isDraft baseRefName headRefOid additions deletions mergeable mergeStateStatus reviewDecision
+  number url title state isDraft viewerDidAuthor baseRefName headRefOid additions deletions mergeable mergeStateStatus reviewDecision
   headRepositoryOwner { login }
   baseRepository { nameWithOwner viewerPermission }
   comments(last: 20) { totalCount nodes { id author { login } bodyText createdAt url } }
@@ -144,6 +144,10 @@ function toDetail(n: any): PrDetail {
     additions: Number(n.additions) || 0,
     deletions: Number(n.deletions) || 0,
     verdict: mergeVerdict(n, checks, comments.filter((c) => c.kind === "thread").length),
+    mine: n.viewerDidAuthor !== false,
+    draft: !!n.isDraft,
+    blocked: n.mergeable === "CONFLICTING" || n.mergeStateStatus === "DIRTY" ? "conflict" : n.mergeStateStatus === "BEHIND" ? "behind" : undefined,
+    changesRequested: n.reviewDecision === "CHANGES_REQUESTED",
     checks,
     comments,
     commentCount: comments.length + more,

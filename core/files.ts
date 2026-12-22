@@ -92,7 +92,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
   return {
     ahead,
     unpushedIn: unpushedIn.length ? unpushedIn : undefined,
-    edited: files.slice(0, MAX_LIST).map(({ root: _, ...f }) => f),
+    edited: files.slice(0, MAX_LIST),
     more: files.length > MAX_LIST ? files.length - MAX_LIST : undefined,
   };
 }

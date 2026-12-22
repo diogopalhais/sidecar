@@ -18,3 +18,10 @@ export function reveal(key: string) {
     }),
   );
 }
+
+/** Asks a project to open its Repo tab, where the helper that puts it on GitHub is. */
+export const REPO_TAB = "ward:repo-tab";
+
+export function showRepoTab(projectKey: string) {
+  dispatchEvent(new CustomEvent(REPO_TAB, { detail: projectKey }));
+}

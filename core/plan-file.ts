@@ -51,6 +51,12 @@ export async function readyPlan(sessionId: string, drafts = DRAFTS, started = ST
   return plan;
 }
 
+/** The session wrote a plan, whether or not you started it. */
+export async function hasPlan(sessionId: string, drafts = DRAFTS) {
+  if (!/^[\w-]+$/.test(sessionId)) return false;
+  return (await readdir(join(drafts, `${sessionId}-drafts`)).catch(() => [] as string[])).some((n) => n.endsWith(".md"));
+}
+
 /** Remembers that a plan was started or hidden. */
 export async function settlePlan(sessionId: string, plan: ReadyPlan, started = STARTED) {
   const all = await readStarted(started);

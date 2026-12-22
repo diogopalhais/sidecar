@@ -1,107 +1,33 @@
 import {
-  Check, CircleDashed, CircleSlash, GitMerge, GitPullRequest, GitPullRequestClosed, LoaderCircle, MessageSquare, TriangleAlert, X,
+  Check, CircleDashed, CircleSlash, GitMerge, GitPullRequestClosed, LoaderCircle, MessageSquare, TriangleAlert, X,
   type LucideIcon,
 } from "lucide-react";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { branchKey, mergePrompt, prPrompt, toMerge, withoutPr } from "../core/pr.ts";
-import type { BranchStatus, MergeVerdict, PrCheck, PrComment, PrDetail, Session } from "../core/types.ts";
+import { createContext, useContext, type ReactNode } from "react";
+import { branchKey } from "../core/flow.ts";
+import type { BranchStatus, MergeVerdict, PrCheck, PrComment, PrDetail, PullRequests as PullRequestList, Session } from "../core/types.ts";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/chain-of-thought/chain-of-thought";
 import { LinkBadge } from "@/components/link-badge/link-badge";
 import { cn } from "@/lib/utils";
-import { act } from "./Actions.tsx";
 import { count, duration, fullTime } from "./format.ts";
 import { useOpen } from "./Progress.tsx";
 
-const Branches = createContext<{ branches: Record<string, BranchStatus>; error?: string }>({ branches: {} });
+type Known = { branches: Record<string, BranchStatus>; main: PullRequestList["branches"]; error?: string };
+const Branches = createContext<Known>({ branches: {}, main: {} });
 
-/** Gives every card what GitHub says about the sessions' pushed branches. */
-export function BranchesProvider({ branches, error, children }: { branches: Record<string, BranchStatus>; error?: string; children: ReactNode }) {
-  return <Branches.Provider value={{ branches, error }}>{children}</Branches.Provider>;
+/** Gives every card what GitHub says about the sessions' pushed branches, and each repo's default branch. */
+export function BranchesProvider({ branches, main, error, children }: Known & { children: ReactNode }) {
+  return <Branches.Provider value={{ branches, main, error }}>{children}</Branches.Provider>;
 }
+
+export const useBranches = () => useContext(Branches);
 
 /** The pull requests of the branches a session works on. */
 export function useSessionPrs(s: Session) {
   const { branches } = useContext(Branches);
-  return (s.branches ?? []).flatMap((b) => {
-    const pr = branches[branchKey(b)]?.pr;
-    return pr ? [{ branch: b.branch, pr }] : [];
+  return (s.work ?? []).flatMap((w) => {
+    const pr = w.branch && branches[branchKey(w)]?.pr;
+    return pr ? [{ branch: w.branch!, pr }] : [];
   });
-}
-
-/**
- * Asks an idle session to open a pull request for its pushed branch. It shows
- * once the branch is on GitHub with commits its base does not have, and goes
- * when a PR holds them.
- */
-export function CreatePrButton({ session: s, onError }: { session: Session; onError: (m: string) => void }) {
-  const [sending, setSending] = useState(false);
-  const { branches } = useContext(Branches);
-  const prompt = prPrompt(s.branches, branches);
-  if (!prompt) return null;
-  const n = withoutPr(s.branches, branches).length;
-  return (
-    <button
-      type="button"
-      disabled={sending}
-      onClick={async () => {
-        setSending(true);
-        const error = await act(s.key, { action: "reply", text: prompt });
-        setSending(false);
-        if (error) onError(error);
-      }}
-      title={`Ask Claude to open ${n === 1 ? "a pull request" : `${n} pull requests`}. It sends:\n\n${prompt}`}
-      className="pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] border-border text-muted-foreground transition-[background-color,color] hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground"
-    >
-      <GitPullRequest size={11} strokeWidth={2} aria-hidden />
-      {sending ? "Sending…" : n === 1 ? "Create PR" : `Create ${n} PRs`}
-    </button>
-  );
-}
-
-/**
- * Asks an idle session to merge its pull request, when GitHub allows it and
- * every check is done and ok. Two clicks, like Stop: a merge changes the
- * branch for everyone.
- */
-export function MergeButton({ session: s, onError }: { session: Session; onError: (m: string) => void }) {
-  const [state, setState] = useState<"idle" | "armed" | "sending">("idle");
-  const { branches } = useContext(Branches);
-  const prs = toMerge(s.branches, branches);
-  const prompt = mergePrompt(prs);
-  useEffect(() => {
-    if (state !== "armed") return;
-    const t = setTimeout(() => setState("idle"), 3000);
-    return () => clearTimeout(t);
-  }, [state]);
-  // What you confirm is what you saw: a new commit or another PR asks again.
-  useEffect(() => setState((now) => (now === "armed" ? "idle" : now)), [prompt]);
-  if (!prompt) return null;
-  const what = prs.length === 1 ? `#${prs[0]!.number}` : `${prs.length} PRs`;
-
-  async function click() {
-    if (state === "idle") return setState("armed");
-    setState("sending");
-    const error = await act(s.key, { action: "reply", text: prompt });
-    setState("idle");
-    if (error) onError(error);
-  }
-
-  return (
-    <button
-      type="button"
-      disabled={state === "sending"}
-      onClick={click}
-      data-armed={state === "armed"}
-      title={`Ask Claude to merge ${prs.map((p) => `#${p.number} into ${p.base}`).join(" and ")}. It sends:\n\n${prompt}`}
-      className={cn(
-        "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:text-subtle-foreground",
-        state === "armed" ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-      )}
-    >
-      <GitMerge size={11} strokeWidth={2} aria-hidden />
-      {state === "sending" ? "Sending…" : state === "armed" ? `Confirm merge ${what}` : `Merge ${what}`}
-    </button>
-  );
 }
 
 /** One fold per pull request of the session's branches. */
@@ -113,7 +39,7 @@ export function PullRequests({ session: s, now }: { session: Session; now: numbe
       {prs.map(({ branch, pr }) => (
         <PullRequest key={pr.url} sessionKey={s.key} branch={branch} pr={pr} now={now} />
       ))}
-      {error && !!s.branches?.length && <p className="mt-2 text-[12px] text-destructive">Pull requests: {error}</p>}
+      {error && !!s.work?.some((w) => w.repo && w.sha) && <p className="mt-2 text-[12px] text-destructive">Pull requests: {error}</p>}
     </>
   );
 }

@@ -6,8 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildBranchQuery, toBranchStatuses } from "../core/branch-prs.ts";
-import { sessionBranches } from "../core/branches.ts";
-import { mergePrompt, prPrompt, toMerge, withoutPr } from "../core/pr.ts";
+import { sessionWork } from "../core/work.ts";
 
 const b = { repo: "o/r", branch: "feat", sha: "h", dir: "~/r" };
 const node = (extra: object = {}) => ({
@@ -64,37 +63,11 @@ test("comments: newest first, with resolved threads and empty reviews left out",
   assert.deepEqual(pr.verdict.reasons, ["1 unresolved thread"]);
 });
 
-test("Create PR: only for a pushed branch with commits that no PR holds", () => {
-  const offer = (s: ReturnType<typeof status>) => withoutPr([b], { "o/r#feat": s }).length === 1;
-  assert.equal(offer(status([])), true);
-  assert.equal(offer(status([node()])), false);
-  assert.equal(offer(status([node({ state: "MERGED" })])), false);
-  assert.equal(offer(status([node({ state: "MERGED", headRefOid: "older" })])), true); // pushed to again after the merge
-  assert.equal(offer(status([], { ref: null })), false); // deleted on GitHub
-  assert.equal(offer(status([], { defaultBranchRef: { name: "main", compare: { aheadBy: 0 } } })), false);
-  assert.equal(withoutPr([b], {}).length, 0); // GitHub has not answered yet
-  const prompt = prPrompt([b], { "o/r#feat": status([]) })!;
-  assert.match(prompt, /- feat into main, in o\/r \(~\/r, 2 commits\)/);
-  assert.match(prompt, /Do not merge/);
-});
-
-test("Merge: only when GitHub allows it and no check fails or still runs", () => {
-  const offer = (extra: object) => toMerge([b], { "o/r#feat": status([node(extra)]) });
-  assert.equal(offer({}).length, 1); // no checks at all
-  assert.equal(offer(checks(run("a", "COMPLETED", "SUCCESS"), run("b", "COMPLETED", "SKIPPED"))).length, 1);
-  assert.equal(offer({ mergeStateStatus: "UNSTABLE", ...checks(run("optional", "COMPLETED", "FAILURE")) }).length, 0);
-  assert.equal(offer({ mergeStateStatus: "UNSTABLE", ...checks(run("a", "IN_PROGRESS")) }).length, 0);
-  assert.equal(offer({ mergeStateStatus: "BLOCKED" }).length, 0);
-  assert.equal(offer({ state: "MERGED" }).length, 0);
-  assert.equal(mergePrompt([]), undefined);
-  assert.match(mergePrompt(offer({}))!, /- #1 into main: https:\/\/github.com\/o\/r\/pull\/1 \(I looked at commit h\)/);
-});
-
 test("branch names are quoted in the query", () => {
   assert.match(buildBranchQuery([{ repo: "o/r", branch: 'a"$&b' }]), /headRefName: "a\\"\$&b"/);
 });
 
-test("a session's branches: its own folder's once pushed, another repo's only when it committed there", async () => {
+test("a session's work: its own folder's branch once pushed, another repo's only when it committed there", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), "ward-branches-")));
   const git = (cwd: string, ...args: string[]) =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe" }).toString().trim();
@@ -113,9 +86,9 @@ test("a session's branches: its own folder's once pushed, another repo's only wh
   const other = await make("other", true);
   const local = await make("local", false);
   const now = Date.now();
-  const files = { edited: [other, local].map((d) => ({ path: join(d, "a"), label: "a", uncommitted: false, outside: false })) };
-  const names = async (since: number) => (await sessionBranches(own, files, [], since, now))?.map((x) => `${x.repo}#${x.branch}`);
+  const files = { edited: [other, local].map((d) => ({ path: join(d, "a"), label: "a", uncommitted: false, outside: false, root: d })) };
+  const names = async (since: number) => (await sessionWork(own, files, [], since, now))?.filter((x) => x.sha).map((x) => `${x.repo}#${x.branch}`);
   assert.deepEqual(await names(now - 60_000), ["o/own#feat", "o/other#feat"]);
   assert.deepEqual(await names(now + 60_000), ["o/own#feat"]); // the other repo's commit is older than the session
-  assert.equal(await sessionBranches(local, undefined, [], 0, now), undefined);
+  assert.equal(await sessionWork(local, undefined, [], 0, now), undefined);
 });

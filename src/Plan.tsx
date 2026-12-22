@@ -72,13 +72,14 @@ export function PlanCard({
           <div className="mt-2 flex items-center gap-1.5">
             <button
               type="button"
+              data-shortcut="next"
               disabled={sending}
               onClick={async () => {
                 setSending(true);
                 await run({ action: "startPlan", updatedAt: plan.updatedAt });
                 setSending(false);
               }}
-              title="Ask Claude to read the plan again, with your edits, and implement it"
+              title="Ask Claude to read the plan again, with your edits, and implement it (s)"
               className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-[12px] font-medium text-primary-foreground transition-[background-color] hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:bg-primary/60"
             >
               {sending ? "Sending…" : "Start plan"}

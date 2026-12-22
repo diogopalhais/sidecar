@@ -1,5 +1,5 @@
 // Sample sessions for checking every state and the worst data. Open /?demo.
-import type { ActivityData, Session, Snapshot } from "../core/types.ts";
+import type { ActivityData, BranchStatus, PrDetail, RepoWork, Session, Snapshot } from "../core/types.ts";
 
 function demoActivity(now: number): ActivityData {
   const s = 1000;
@@ -60,6 +60,30 @@ export function demoSnapshot(): Snapshot {
     ...over,
   });
 
+  const work = (over: Partial<RepoWork>): RepoWork => ({
+    root: "/Users/me/projects/site", dir: "~/projects/site", name: "site", own: true, edited: 0, uncommitted: 0, ahead: 0, behind: 0,
+    remote: true, repo: "me/site", base: "main", worktree: false, ...over,
+  });
+  const pr = (number: number, title: string, over: Partial<PrDetail> & { verdict: PrDetail["verdict"] }): PrDetail => ({
+    repo: "me/site", number, url: `https://github.com/me/site/pull/${number}`, title, base: "main", head: `h${number}`, additions: 18, deletions: 41,
+    mine: true, draft: false, changesRequested: false, checks: [{ name: "lint", state: "passed" }], comments: [], commentCount: 0, ...over,
+  });
+  // One idle session for each step of the way to a merge, on its own project.
+  const steps: { title: string; work: Partial<RepoWork>[]; status?: BranchStatus; planned?: boolean }[] = [
+    { title: "Commit, on main", work: [{ branch: "main", head: "x", sha: "x", edited: 3, uncommitted: 3 }], planned: true },
+    { title: "Push", work: [{ branch: "step/push", head: "x", edited: 88, ahead: 5 }], planned: true },
+    { title: "Behind the remote", work: [{ branch: "step/behind", head: "x", sha: "y", edited: 2, ahead: 1, behind: 3 }] },
+    { title: "Conflicts and failing checks", work: [{ branch: "step/conflict", head: "h51", sha: "h51", edited: 2 }], status: { base: "main", head: "h51", ahead: 2, pr: pr(51, "Conflicts", { verdict: { can: "no", text: "Conflicts with main", needsYou: true, reasons: ["1 check fails"] }, blocked: "conflict", checks: [{ name: "test", state: "failed" }] }) } },
+    { title: "Draft", work: [{ branch: "step/draft", head: "h52", sha: "h52", edited: 2 }], status: { base: "main", head: "h52", ahead: 2, pr: pr(52, "Draft", { verdict: { can: "no", text: "Draft", needsYou: false, reasons: [] }, draft: true }) } },
+    { title: "Waiting for a review", work: [{ branch: "step/review", head: "h53", sha: "h53", edited: 2 }], status: { base: "main", head: "h53", ahead: 2, pr: pr(53, "Review", { verdict: { can: "no", text: "Cannot merge yet", needsYou: false, reasons: ["1 check still runs", "A review is required"] }, checks: [{ name: "test", state: "running" }] }) } },
+    { title: "Merge", work: [{ branch: "step/merge", head: "h54", sha: "h54", edited: 2 }], status: { base: "main", head: "h54", ahead: 2, pr: pr(54, "Merge", { verdict: { can: "yes", text: "Can merge", needsYou: true, reasons: [] } }) } },
+    { title: "Merged", work: [{ branch: "step/merged", head: "h55", sha: "h55", edited: 2 }], status: { base: "main", ahead: 0, pr: pr(55, "Merged", { verdict: { can: "merged", text: "Merged into main", needsYou: false, reasons: [] } }) }, planned: true },
+    { title: "Pushed to main", work: [{ branch: "main", head: "x", sha: "x", edited: 2 }] },
+    { title: "No remote", work: [{ branch: "main", head: "x", edited: 2, remote: false, repo: undefined }] },
+    { title: "Two repos", work: [{ branch: "step/push", head: "x", edited: 2, ahead: 1 }, { root: "/w", dir: "~/w", name: "a-second-worktree-with-a-long-folder-name", own: false, worktree: true, branch: "feat/another-long-branch-name-for-truncation", head: "x", edited: 1, uncommitted: 1 }] },
+  ];
+  const FLOW = "/Users/me/projects/every-step";
+
   return {
     now,
     sound: true,
@@ -87,6 +111,7 @@ export function demoSnapshot(): Snapshot {
         base: "main", head: "a1", ahead: 3,
         pr: {
           repo: "me/site", number: 41, url: "https://github.com/me/site/pull/41", title: "Scrapbook: fit the grid on phones", base: "main", head: "a1", additions: 212, deletions: 48,
+          mine: true, draft: false, changesRequested: true,
           verdict: { can: "no", text: "Cannot merge yet", needsYou: true, reasons: ["1 check fails", "1 check still runs", "Changes are requested", "1 unresolved thread"] },
           checks: [
             { name: "test / playwright (webkit, phone, shard 2 of 4, with a long name to test truncation)", state: "failed", url: "https://github.com/me/site/actions/runs/1" },
@@ -108,13 +133,16 @@ export function demoSnapshot(): Snapshot {
         base: "main", head: "c1", ahead: 1,
         pr: {
           repo: "me/site", number: 39, url: "https://github.com/me/site/pull/39", title: "README: install and run", base: "main", head: "c1", additions: 18, deletions: 41,
+          mine: true, draft: false, changesRequested: false,
           verdict: { can: "yes", text: "Can merge", needsYou: true, reasons: [] },
           checks: [{ name: "lint", state: "passed" }], comments: [], commentCount: 0,
         },
       },
+      ...Object.fromEntries(steps.flatMap((s) => (s.status ? [[`me/site#${s.work[0]!.branch}`, s.status]] : []))),
       "me/site#feat/rss": { base: "main", head: "s1", ahead: 2 },
     },
     projects: [
+      { key: FLOW, name: "every-step", firstSeen: now - 5 * min, repo: "me/site" },
       {
         key: "/Users/me/projects/notes-tool",
         name: "notes-tool",
@@ -167,13 +195,19 @@ export function demoSnapshot(): Snapshot {
       },
     ],
     sessions: [
+      ...steps.map((step, i) =>
+        base({
+          key: `step${i}`, title: step.title, state: "idle", stateSince: now - min, projectKey: FLOW, projectName: "every-step", cwd: FLOW,
+          branch: step.work[0]!.branch, planned: step.planned, work: step.work.map(work),
+        }),
+      ),
       base({
         key: "a",
         title: "Scrapbook layout fix",
         permissionMode: "auto",
         state: "working",
         branch: "fix/scrapbook-grid",
-        branches: [{ repo: "me/site", branch: "fix/scrapbook-grid", sha: "a1", dir: "~/projects/site" }],
+        work: [work({ branch: "fix/scrapbook-grid", head: "a1", sha: "a1", edited: 6 })],
         action: { tool: "Edit", verb: "Editing", target: "Scrapbook.tsx", since: now - 4000, done: false },
         activity: demoActivity(now),
         crons: [
@@ -230,15 +264,15 @@ export function demoSnapshot(): Snapshot {
         terminal: "Rex",
         state: "idle",
         branch: "docs/readme",
-        branches: [{ repo: "me/site", branch: "docs/readme", sha: "c1", dir: "~/projects/site" }],
+        work: [work({ branch: "docs/readme", head: "c2", sha: "c1", edited: 3, uncommitted: 2, ahead: 1 })],
         stateSince: now - 7 * min,
         lastPrompt: "make the install section shorter and check every command",
         outcome: "The install section is now four lines, and every command in it runs on a clean clone.",
         files: {
           ahead: 1,
           edited: [
-            { path: "/Users/me/projects/site/README.md", label: "README.md", uncommitted: true, outside: false },
-            { path: "/Users/me/projects/site/docs/install.md", label: "docs/install.md", uncommitted: true, outside: false },
+            { path: "/Users/me/projects/site/README.md", label: "README.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
+            { path: "/Users/me/projects/site/docs/install.md", label: "docs/install.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
             { path: "/Users/me/projects/site/package.json", label: "package.json", uncommitted: false, outside: false },
             { path: "/Users/me/notes/readme-ideas.md", label: "~/notes/readme-ideas.md", uncommitted: false, outside: true },
           ],
@@ -272,7 +306,7 @@ export function demoSnapshot(): Snapshot {
         state: "idle",
         stateSince: now - min,
         branch: "feat/rss",
-        branches: [{ repo: "me/site", branch: "feat/rss", sha: "s1", dir: "~/projects/site" }],
+        work: [work({ branch: "feat/rss", head: "s1", sha: "s1", edited: 4 })],
         outcome: "I pushed 2 commits to feat/rss. The feed validates and lists every post.",
       }),
       base({

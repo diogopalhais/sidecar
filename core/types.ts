@@ -154,7 +154,8 @@ export interface Session {
   recap?: { text: string; at: number }; // Claude Code's own "while you were away" summary, the latest one
   files?: FileChanges; // files this session edited, with their git state
   plan?: ReadyPlan; // a plan the session wrote that you have not started
-  branches?: SessionBranch[]; // the pushed branches this session works on, its own folder's first
+  planned?: boolean; // it wrote a plan, started or not
+  work?: RepoWork[]; // where its changes are on the way to a merge, its own folder first
   permissionMode?: string; // from hook events: "default", "plan", "acceptEdits", "auto", "bypassPermissions"
   job?: Job; // a background job's own record, for background sessions
   parentKey?: string; // the live session that started this one, found through the process tree
@@ -169,7 +170,7 @@ export interface Session {
  */
 export interface FileChanges {
   /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
-  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; outside: boolean }[]; // outside: in no git repo
+  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; outside: boolean; root?: string }[]; // root: its repo; outside: in no git repo
   more?: number; // changed files beyond those listed
   ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
@@ -183,12 +184,30 @@ export interface ReadyPlan {
   updatedAt: number;
 }
 
-/** A branch on GitHub that a session works on: checked out in its folder, or in another repo or worktree it committed in. */
+/** One repo, or one worktree of it, that a session works in, as git on this Mac sees it. */
+export interface RepoWork {
+  root: string;
+  dir: string; // the same folder with ~ for home
+  name: string; // the folder's name
+  own: boolean; // the session's own folder
+  branch?: string; // undefined on a detached HEAD
+  head?: string; // the last commit
+  edited: number; // files this session changed here
+  uncommitted: number; // of those
+  ahead: number; // commits not pushed
+  behind: number; // commits on the remote branch that are not here
+  remote: boolean; // origin exists
+  repo?: string; // owner/name, when origin is on GitHub
+  sha?: string; // the branch's last commit on origin, as last seen here; undefined when never pushed
+  base?: string; // the default branch, if git knows it
+  worktree: boolean; // a linked worktree, not the main folder
+}
+
+/** A pushed branch to look up on GitHub. */
 export interface SessionBranch {
-  repo: string; // owner/name
+  repo: string;
   branch: string;
-  sha: string; // the last commit pushed from this Mac
-  dir: string; // the folder that has it checked out, with ~ for home
+  sha: string;
 }
 
 /** A pushed branch as GitHub sees it. */
@@ -235,6 +254,10 @@ export interface PrDetail {
   additions: number;
   deletions: number;
   verdict: MergeVerdict;
+  mine: boolean; // you opened it
+  draft: boolean;
+  blocked?: "conflict" | "behind"; // the branch must take in its base first
+  changesRequested: boolean;
   checks: PrCheck[]; // failed first, then running
   comments: PrComment[]; // newest first
   commentCount: number; // all of them, also those not listed
