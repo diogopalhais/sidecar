@@ -6,10 +6,28 @@
 # registered until iTerm quits. Needs iTerm's Python runtime
 # (Scripts > Manage > Install Python Runtime).
 import asyncio
+import os
+import re
 
 import iterm2
 
 SHOW_TOOLBELT = iterm2.MainMenu.View.Toolbelt.SHOW_TOOLBELT.value.identifier
+
+REPO = "__WARD_REPO__"  # scripts/install.sh puts the folder here
+
+
+def main_port():
+    """Ward's port, from ports.env, or from your own ~/.claude/ward/ports.env."""
+    port = 29273
+    for path in (os.path.join(REPO, "ports.env"), os.path.expanduser("~/.claude/ward/ports.env")):
+        try:
+            with open(path, encoding="utf-8") as file:
+                found = re.search(r"^\s*WARD_MAIN_PORT=[\"']?(\d+)", file.read(), re.M)
+        except OSError:
+            continue
+        if found:
+            port = int(found.group(1))
+    return port
 
 
 async def open_toolbelt(connection, app, window_id):
@@ -30,7 +48,7 @@ async def open_toolbelt(connection, app, window_id):
 
 async def main(connection):
     await iterm2.tool.async_register_web_view_tool(
-        connection, "Ward", "dev.ward.toolbelt", True, "http://127.0.0.1:4317/"
+        connection, "Ward", "dev.ward.toolbelt", True, f"http://127.0.0.1:{main_port()}/"
     )
 
     app = await iterm2.async_get_app(connection)

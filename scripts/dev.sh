@@ -1,12 +1,12 @@
 #!/bin/zsh
 # Runs a branch of Ward beside the main one, so work in progress is usable
 # without putting it on main:
-#   http://ward.localhost      main, from ~/projects/ward (port 4317)
-#   http://dev.ward.localhost  a branch, from ~/projects/ward-dev (port 4327)
+#   http://ward.localhost:29273      main, from ~/projects/ward
+#   http://dev.ward.localhost:29274  a branch, from ~/projects/ward-dev
+# The ports are in ports.env.
 # The dev folder is a git worktree. Do branch work there, and ~/projects/ward
 # stays on main. A login agent keeps the dev server running, like the main one.
-# The main server routes dev.ward.localhost here and passes hooks on, so the
-# port 80 rule from scripts/install-domain.sh serves both names.
+# The main server passes hooks on.
 #
 #   scripts/dev.sh <branch>   check the branch out in the dev folder (made from main
 #                             if it does not exist yet) and serve it
@@ -15,10 +15,12 @@
 set -euo pipefail
 
 LABEL="dev.ward.dev"
-PORT=4327
 MAIN="$(git -C "${0:A:h}" rev-parse --path-format=absolute --git-common-dir)"
 MAIN="${MAIN:h}"
 DEV="${MAIN}-dev"
+WARD_REPO="${0:A:h:h}"
+source "$WARD_REPO/bin/ward-ports"
+PORT="$WARD_DEV_PORT"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/ward-dev.log"
 DOMAIN="gui/$(id -u)"
@@ -102,11 +104,16 @@ PLIST
 plutil -lint "$PLIST" >/dev/null
 
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-launchctl bootstrap "$DOMAIN" "$PLIST"
+# The old agent can take a moment to go, and bootstrap fails until it has.
+for try in {1..10}; do
+  launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null && break
+  (( try < 10 )) || { echo "launchd did not take the agent: $PLIST" >&2; exit 1; }
+  sleep 0.5
+done
 
 for _ in {1..30}; do
   if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$PORT/"; then
-    echo "Serving $(git -C "$DEV" branch --show-current) at http://dev.ward.localhost (log: $LOG)"
+    echo "Serving $(git -C "$DEV" branch --show-current) at http://dev.ward.localhost:$PORT (log: $LOG)"
     exit 0
   fi
   sleep 0.5

@@ -1,0 +1,87 @@
+#!/bin/zsh
+# Opens Ward in your browser, and starts its server first if it is not running.
+#
+#   ward        open Ward
+#   ward dev    open the dev server (a branch, see scripts/dev.sh)
+#   ward stop   stop the server; the next `ward`, or the next login, starts it again
+#   ward url    print the address
+set -euo pipefail
+
+WARD_REPO="${0:A:h:h}"
+source "$WARD_REPO/bin/ward-ports"
+LABEL="dev.ward.server"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOG="$HOME/Library/Logs/ward.log"
+DOMAIN="gui/$(id -u)"
+
+# Ward answers here; another program on the port does not.
+is_ward() { curl -s --max-time 2 "http://127.0.0.1:$1/api/instance" 2>/dev/null | grep -q '"app":"ward"'; }
+
+# "node (pid 123)" for the program that listens on a port; nothing when it is free.
+holder() {
+  local pid
+  pid="$(lsof -nP -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1)" || true
+  [[ -n "$pid" ]] && echo "$(basename "$(ps -o comm= -p "$pid")") (pid $pid)"
+  return 0
+}
+
+taken() {
+  echo "Port $1 is in use by $2, which is not Ward." >&2
+  echo "Stop that program, or give Ward another port: add WARD_$3_PORT=<number> to ~/.claude/ward/ports.env and run scripts/install.sh." >&2
+  exit 1
+}
+
+start() {
+  if [[ -f "$PLIST" ]]; then
+    launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || launchctl bootstrap "$DOMAIN" "$PLIST"
+    launchctl kickstart "$DOMAIN/$LABEL" >/dev/null
+  else
+    [[ -f "$WARD_REPO/node_modules/vite/bin/vite.js" ]] || { echo "Install Ward's packages first: cd $WARD_REPO && pnpm install" >&2; exit 1; }
+    command -v node >/dev/null || { echo "node is not on PATH: install it first." >&2; exit 1; }
+    mkdir -p "${LOG:h}"
+    (cd "$WARD_REPO" && nohup node node_modules/vite/bin/vite.js >>"$LOG" 2>&1 </dev/null &)
+  fi
+  for _ in {1..40}; do
+    is_ward "$WARD_MAIN_PORT" && return
+    sleep 0.25
+  done
+  echo "Ward did not start. See $LOG" >&2
+  exit 1
+}
+
+case "${1:-}" in
+  "")
+    if ! is_ward "$WARD_MAIN_PORT"; then
+      other="$(holder "$WARD_MAIN_PORT")"
+      [[ -n "$other" ]] && taken "$WARD_MAIN_PORT" "$other" MAIN
+      echo "Starting Ward"
+      start
+    fi
+    open "http://ward.localhost:$WARD_MAIN_PORT"
+    ;;
+  dev)
+    if ! is_ward "$WARD_DEV_PORT"; then
+      other="$(holder "$WARD_DEV_PORT")"
+      [[ -n "$other" ]] && taken "$WARD_DEV_PORT" "$other" DEV
+      echo "No dev server runs. Start one with $WARD_REPO/scripts/dev.sh <branch>" >&2
+      exit 1
+    fi
+    open "http://dev.ward.localhost:$WARD_DEV_PORT"
+    ;;
+  stop)
+    if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+      launchctl bootout "$DOMAIN/$LABEL"
+    elif is_ward "$WARD_MAIN_PORT"; then
+      kill "$(lsof -nP -tiTCP:"$WARD_MAIN_PORT" -sTCP:LISTEN | head -1)"
+    else
+      echo "Ward is not running."
+      exit 0
+    fi
+    echo "Stopped Ward."
+    ;;
+  url) echo "http://ward.localhost:$WARD_MAIN_PORT" ;;
+  *)
+    sed -n '2,7s/^# \{0,1\}//p' "${0:A}"
+    [[ "$1" == (-h|--help|help) ]] || exit 1
+    ;;
+esac

@@ -12,6 +12,6 @@ Alerts are one part of the app, not the whole of it: describe Ward as a control 
 
 ## Two folders: main and a branch
 
-- `~/projects/ward` stays on main. Its server is the Ward in use every day (http://ward.localhost, port 4317), and other sessions work in it. Do not switch its branch: every session there, and the server, would move with it.
-- Do branch work in the worktree `~/projects/ward-dev`. Start or switch it with `scripts/dev.sh <branch>`, and see it at http://dev.ward.localhost (port 4327).
+- `~/projects/ward` stays on main. Its server is the Ward in use every day (http://ward.localhost:29273), and other sessions work in it. Do not switch its branch: every session there, and the server, would move with it.
+- Do branch work in the worktree `~/projects/ward-dev`. Start or switch it with `scripts/dev.sh <branch>`, and see it at http://dev.ward.localhost:29274. The ports are in ports.env.
 - Merge to main only when asked. See "Use a branch beside main" in README.md.

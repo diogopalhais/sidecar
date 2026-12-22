@@ -1,12 +1,15 @@
 #!/bin/zsh
 # Makes Ward permanent on this Mac:
 #   1. A login agent starts the server at login and restarts it if it stops.
-#   2. An iTerm AutoLaunch script adds Ward to the Toolbelt and opens the Toolbelt in every window.
-# Run again after moving the repo or changing Node. `scripts/install.sh --uninstall` removes both.
+#   2. The `ward` command opens it from any terminal.
+#   3. An iTerm AutoLaunch script adds Ward to the Toolbelt and opens the Toolbelt in every window.
+# Run again after moving the repo, changing Node or changing a port. `scripts/install.sh --uninstall` removes all three.
 set -euo pipefail
 
 LABEL="dev.ward.server"
 REPO="${0:A:h:h}"
+WARD_REPO="$REPO"
+source "$REPO/bin/ward-ports"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/ward.log"
 AUTOLAUNCH="$HOME/Library/Application Support/iTerm2/Scripts/AutoLaunch"
@@ -18,10 +21,15 @@ for old in sidecar collie; do
   rm -f "$HOME/Library/LaunchAgents/dev.$old.server.plist" "$AUTOLAUNCH/${old}_toolbelt.py"
 done
 
+# Where the `ward` command can go: the first of these folders on your PATH that you can write to.
+command_dirs=("$HOME/.local/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin)
+is_ours() { [[ -L "$1" && "$(readlink "$1")" == */bin/ward && -f "${1:A:h}/ward-hook" ]]; }
+
 if [[ "${1:-}" == "--uninstall" ]]; then
+  for dir in $command_dirs; do is_ours "$dir/ward" && rm -f "$dir/ward"; done
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
   rm -f "$PLIST" "$AUTOLAUNCH/ward_toolbelt.py"
-  echo "Removed the login agent and the Toolbelt script."
+  echo "Removed the login agent, the ward command and the Toolbelt script."
   exit 0
 fi
 
@@ -70,13 +78,35 @@ PLIST
 plutil -lint "$PLIST" >/dev/null
 
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-launchctl bootstrap "$DOMAIN" "$PLIST"
+# The old agent can take a moment to go, and bootstrap fails until it has.
+for try in {1..10}; do
+  launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null && break
+  (( try < 10 )) || { echo "launchd did not take the agent: $PLIST" >&2; exit 1; }
+  sleep 0.5
+done
 echo "Login agent installed: $PLIST (log: $LOG)"
 
+target=""
+for dir in $command_dirs; do
+  [[ ":$PATH:" == *":$dir:"* && -d "$dir" && -w "$dir" ]] && { target="$dir"; break; }
+done
+if [[ -z "$target" ]]; then
+  target="$HOME/.local/bin"
+  mkdir -p "$target"
+  echo "Note: add $target to your PATH to use the ward command."
+fi
+if [[ -e "$target/ward" || -L "$target/ward" ]] && ! is_ours "$target/ward"; then
+  echo "Note: $target/ward is another program, so the ward command is not installed. Run $REPO/bin/ward instead." >&2
+else
+  ln -sfn "$REPO/bin/ward" "$target/ward"
+  echo "Command installed: $target/ward"
+fi
+
 mkdir -p "$AUTOLAUNCH"
-cp "$REPO/scripts/iterm/ward_toolbelt.py" "$AUTOLAUNCH/ward_toolbelt.py"
+sed "s|__WARD_REPO__|$REPO|" "$REPO/scripts/iterm/ward_toolbelt.py" > "$AUTOLAUNCH/ward_toolbelt.py"
 echo "Toolbelt script installed: $AUTOLAUNCH/ward_toolbelt.py"
 runtimes=("$HOME/Library/Application Support/iTerm2/iterm2env"*(N/))
 if (( ${#runtimes} == 0 )); then
   echo "iTerm's Python runtime is missing: in iTerm, choose Scripts > Manage > Install Python Runtime, then restart iTerm." >&2
 fi
+echo "Open Ward: ward, or http://ward.localhost:$WARD_MAIN_PORT"

@@ -1,11 +1,13 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { pickEditor } from "./core/editor.ts";
+import { loadPorts } from "./core/ports.ts";
 import { githubAccounts } from "./core/repo.ts";
 import { newSession, recentFolders } from "./core/launch.ts";
 import { loadSettings, saveSettings } from "./core/settings.ts";
@@ -34,15 +36,13 @@ function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-/** The main Ward, from ~/projects/ward on main: the Toolbelt, hooks and status line use it. */
-const MAIN_PORT = 4317;
-/** A branch in progress, from the ward-dev worktree that scripts/dev.sh sets up. */
-const DEV_PORT = 4327;
+/** From ports.env. Main: the Ward in use every day, which the Toolbelt, hooks and status line use. Dev: a branch in progress, from scripts/dev.sh. */
+const { main: MAIN_PORT, dev: DEV_PORT, door } = loadPorts();
 /** This server's port: the main one, unless scripts/dev.sh starts this as the dev server. */
 const PORT = Number(process.env.WARD_PORT) || MAIN_PORT;
 const IS_MAIN = PORT === MAIN_PORT;
-/** Where port 80 arrives (scripts/install-domain.sh). Only the main server opens it. */
-const DOOR_PORT = Number(process.env.WARD_DOOR_PORT) || (IS_MAIN ? 4318 : 0);
+/** Where port 80 arrives, when scripts/install-domain.sh is installed. Only the main server opens it. */
+const DOOR_PORT = IS_MAIN && existsSync("/etc/pf.anchors/dev.ward") ? door : 0;
 
 const NO_DEV_SERVER = [
   "HTTP/1.1 503 Service Unavailable",
@@ -80,7 +80,7 @@ function route(client: net.Socket) {
 /**
  * The door for http://ward.localhost and http://dev.ward.localhost. It needs a port
  * of its own, because pf drops direct connections to the port it forwards to, and the
- * Toolbelt, hooks and status line use 4317.
+ * Toolbelt, hooks and status line use the main port.
  *
  * One door for the whole process: when this file changes, Vite restarts the server in
  * place and runs this again before the old server closes, so a second door would find
@@ -91,7 +91,7 @@ function openDoor() {
   const shared = globalThis as { wardDoor?: net.Server; wardRoute?: (client: net.Socket) => void; wardRoutes?: boolean };
   shared.wardRoute = route;
   if (!DOOR_PORT || (shared.wardDoor && shared.wardRoutes)) return;
-  // A door from before routing passes everything to 4317: close it and open one that routes.
+  // A door from before routing passes everything to one server: close it and open one that routes.
   shared.wardDoor?.close();
   const door = net.createServer((client) => shared.wardRoute?.(client));
   let tries = 0;
@@ -134,7 +134,7 @@ function ward(): Plugin {
       server.middlewares.use("/api/instance", (_req, res) => {
         void currentBranch(server.config.root).then((branch) => {
           res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ dev: !IS_MAIN, branch }));
+          res.end(JSON.stringify({ app: "ward", dev: !IS_MAIN, branch }));
         });
       });
 
@@ -191,7 +191,7 @@ function ward(): Plugin {
           }
           readJson(req).then((body) => {
             take(body);
-            // The scripts only know 4317: pass a copy to a dev server, if one runs, so its
+            // The scripts only send to the main server: pass a copy to a dev server, if one runs, so its
             // cards show prompts and cost too. Nothing waits on it.
             if (IS_MAIN) {
               fetch(`http://127.0.0.1:${DEV_PORT}${path}`, {
@@ -430,7 +430,7 @@ function ward(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), ward()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  // A fixed port: the Toolbelt, the hooks and the status line all look for 4317, so a busy
-  // port must fail, not move. scripts/dev.sh runs a second server on 4327 (WARD_PORT).
+  // A fixed port: the Toolbelt, the hooks and the status line all look for the one in ports.env, so a busy
+  // port must fail, not move. scripts/dev.sh runs a second server on the dev port (WARD_PORT).
   server: { port: PORT, strictPort: true, host: "127.0.0.1" },
 });

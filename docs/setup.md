@@ -26,7 +26,7 @@ Add this to `~/.claude/settings.json`. If the file already has a `hooks` key, ad
 }
 ```
 
-The hook sends each event to Ward and exits at once. It never blocks a session: when Ward is not running, it fails in a few milliseconds and exits cleanly.
+The hook sends each event to Ward and exits at once. It never blocks a session: when Ward is not running, it fails in a few milliseconds and exits cleanly. The hook and the status line find Ward's port in `ports.env`, so they need no address.
 
 ## Status line: cost, context and plan limits
 

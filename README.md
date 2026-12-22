@@ -61,31 +61,29 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://127.0.0.1:4317>. Open <http://127.0.0.1:4317/?demo> to see every state with sample sessions.
+Open <http://ward.localhost:29273>. Open <http://ward.localhost:29273/?demo> to see every state with sample sessions.
 
 Ward lists your sessions with no other setup. Hooks, a status line and a report tool add prompt details, cost and what Claude reports: see [Connect Claude Code](docs/setup.md).
 
 ## Keep it beside your terminal
 
 ```bash
-scripts/install.sh              # start Ward at login and add it to iTerm's Toolbelt
-scripts/install.sh --uninstall  # remove both
+scripts/install.sh              # start Ward at login, add the ward command and iTerm's Toolbelt
+scripts/install.sh --uninstall  # remove all three
 ```
 
 - A login agent starts the server at login and restarts it if it stops. Its log is `~/Library/Logs/ward.log`. While it runs, `pnpm dev` stops with "Found another Vite dev process", because the server is already running.
+- The `ward` command opens Ward from any terminal, and starts it first if needed. `ward stop` stops it.
 - An iTerm script adds Ward to the Toolbelt each time iTerm starts, and opens the Toolbelt in each window. It needs iTerm's Python runtime (**Scripts › Manage › Install Python Runtime**). Then tick **View › Toolbelt › Ward** once.
-- Run the script again after you move the folder or change Node.
+- Run the script again after you move the folder, change Node or change a port.
 
-## Open it by name
+## The address
 
-<http://ward.localhost:4317> works with no setup: macOS sends every `*.localhost` name to 127.0.0.1.
+Ward is at <http://ward.localhost:29273>. macOS sends every `*.localhost` name to 127.0.0.1, so the name needs no setup, and the port is Ward's own, so it does not clash with other local services. To open it like an app, add the page to the Dock from Safari or Chrome.
 
-```bash
-scripts/install-domain.sh              # serve it at http://ward.localhost, with no port (asks for your password)
-scripts/install-domain.sh --uninstall  # remove the forward
-```
+If another program has the port, `ward` names it. To use another port, put `WARD_MAIN_PORT=<number>` in `~/.claude/ward/ports.env` and run `scripts/install.sh` again. The hooks, the status line and the Toolbelt follow. Then restart iTerm, which keeps the Toolbelt's old address until it quits.
 
-Only a root process can listen on port 80, so the script adds a packet filter (pf) rule that forwards loopback port 80 to 4318, and a launch daemon that loads the rule at every boot. Ward passes 4318 on to 4317. The forward needs a port of its own, because pf drops direct connections to the port it forwards to. It leaves `/etc/pf.conf` as it is. Every connection to port 80 on this Mac, plain `http://localhost/` included, then reaches Ward.
+**Without a port (optional):** `scripts/install-domain.sh` serves Ward at <http://ward.localhost>. It asks for your password, because it adds a packet filter (pf) rule for port 80. Every connection to port 80 on 127.0.0.1 then reaches Ward, so do not use it beside a container or proxy that needs port 80. `scripts/install-domain.sh --uninstall` removes it.
 
 ## Development
 
@@ -99,10 +97,10 @@ pnpm probe       # print what Ward sees, then exit
 
 The Ward you use every day runs from this folder, on main. A branch runs beside it from a second folder, a git worktree, so work in progress is usable without putting it on main:
 
-| Address | Folder | Port |
-|---|---|---|
-| http://ward.localhost | `~/projects/ward`, on main | 4317 |
-| http://dev.ward.localhost | `~/projects/ward-dev`, on a branch | 4327 |
+| Address | Folder |
+|---|---|
+| http://ward.localhost:29273 | `~/projects/ward`, on main |
+| http://dev.ward.localhost:29274 | `~/projects/ward-dev`, on a branch |
 
 ```bash
 scripts/dev.sh my-branch   # check out my-branch in ../ward-dev (made from main if new) and serve it
@@ -110,7 +108,7 @@ scripts/dev.sh             # serve what ../ward-dev has checked out
 scripts/dev.sh --stop      # stop the dev server; the folder stays
 ```
 
-Do the branch work in `~/projects/ward-dev`. A login agent keeps its server running, and it reloads as files change. The main server sends `dev.ward.localhost` there and passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://ward.localhost shows it.
+Do the branch work in `~/projects/ward-dev`. A login agent keeps its server running, and it reloads as files change. The main server passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://ward.localhost:29273 shows it.
 
 ## License
 

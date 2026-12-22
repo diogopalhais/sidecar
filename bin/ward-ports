@@ -1,0 +1,6 @@
+# Sets WARD_MAIN_PORT, WARD_DEV_PORT and WARD_DOOR_PORT. Sourced by the shell
+# scripts, with WARD_REPO set to the repo's folder. Works in sh and zsh.
+if [ -r "$WARD_REPO/ports.env" ]; then . "$WARD_REPO/ports.env"; fi
+_ward_door="$WARD_DOOR_PORT"
+if [ -r "$HOME/.claude/ward/ports.env" ]; then . "$HOME/.claude/ward/ports.env"; fi
+WARD_DOOR_PORT="$_ward_door"

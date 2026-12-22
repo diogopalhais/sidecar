@@ -1,11 +1,13 @@
 #!/bin/zsh
-# Serves Ward at http://ward.localhost, with no port in the address.
+# Optional: serves Ward at http://ward.localhost, with no port in the address.
+# Port 80 is shared by everything on this Mac: a container or proxy that also uses it
+# clashes with this. http://ward.localhost:29273 needs none of it.
 # macOS already sends every *.localhost name to 127.0.0.1; this forwards port 80
-# there to port 4318 with one pf (packet filter) rule, and the server passes 4318
-# on to its own port 4317. Only a root process can listen on port 80, so the rule
+# there to WARD_DOOR_PORT (ports.env) with one pf (packet filter) rule, and the server
+# passes that on to its own port. Only a root process can listen on port 80, so the rule
 # does the job instead of the server.
-# The rule cannot point at 4317 itself: pf drops direct connections to the port it
-# forwards to, and the Toolbelt, hooks and status line connect to 4317 directly.
+# The rule cannot point at the server's port itself: pf drops direct connections to the port it
+# forwards to, and the Toolbelt, hooks and status line connect to it directly.
 #   - /etc/pf.anchors/dev.ward holds the rule. It loads into the com.apple/ward
 #     anchor, which the stock /etc/pf.conf already includes, so pf.conf stays untouched.
 #   - A launch daemon loads the rule at every boot.
@@ -33,6 +35,8 @@ if (( EUID != 0 )); then
     "${0:A}" "$@"
 fi
 
+WARD_DOOR_PORT=""
+source "${0:A:h:h}/ports.env"
 LABEL="dev.ward.port80"
 DAEMON="/Library/LaunchDaemons/$LABEL.plist"
 RULES="/etc/pf.anchors/dev.ward"
@@ -50,13 +54,13 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   launchctl bootout "system/$LABEL" 2>/dev/null || true
   pfctl -a "$ANCHOR" -F all 2>/dev/null || true
   rm -f "$DAEMON" "$RULES" "$LOG"
-  echo "Removed the port 80 forward. Use http://ward.localhost:4317 again."
+  echo "Removed the port 80 forward. Use http://ward.localhost:$WARD_MAIN_PORT."
   exit 0
 fi
 
 # Only loopback traffic: nothing from the network reaches Ward through this rule.
-cat > "$RULES" <<'RULES'
-rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port 4318
+cat > "$RULES" <<RULES
+rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port $WARD_DOOR_PORT
 RULES
 chown root:wheel "$RULES"
 chmod 644 "$RULES"
@@ -89,8 +93,8 @@ launchctl bootout "system/$LABEL" 2>/dev/null || true
 launchctl bootstrap system "$DAEMON"
 sleep 1
 
-if pfctl -a "$ANCHOR" -s nat 2>/dev/null | grep -q 'port 4318'; then
-  echo "Port 80 forward installed: open http://ward.localhost"
+if pfctl -a "$ANCHOR" -s nat 2>/dev/null | grep -q "port $WARD_DOOR_PORT"; then
+  echo "Port 80 forward installed. Restart Ward (ward stop, then ward), then open http://ward.localhost"
 else
   echo "The rule did not load. See $LOG" >&2
   exit 1
