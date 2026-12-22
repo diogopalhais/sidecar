@@ -15,6 +15,8 @@ export interface TreeFile {
   title?: string;
   /** Text at the end of the row, such as "uncommitted". */
   status?: string;
+  /** Lines added and removed. They show as a button that unfolds the detail. */
+  lines?: readonly [number, number];
   /** Counted in folders and shown in the main text colour. */
   strong?: boolean;
 }
@@ -59,7 +61,14 @@ function compact(node: Node): Node {
   return node;
 }
 
-export function FileTree({ files, strongLabel, onOpen, className }: { files: TreeFile[]; strongLabel: string; onOpen: (path: string) => void; className?: string }) {
+interface Shared {
+  strongLabel: string;
+  onOpen: (path: string) => void;
+  /** What unfolds under a file. `version` changes with its line counts. */
+  detail: (path: string, version: string) => ReactNode;
+}
+
+export function FileTree({ files, className, ...rest }: { files: TreeFile[]; className?: string } & Shared) {
   const tree = useMemo(() => buildTree(files), [files]);
   const scroll = useScrollFade<HTMLDivElement>();
   return (
@@ -68,49 +77,87 @@ export function FileTree({ files, strongLabel, onOpen, className }: { files: Tre
       tabIndex={0}
       aria-label="Edited files"
       className={cn(
-        "pointer-events-auto relative max-h-64 overflow-y-auto overscroll-contain rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "pointer-events-auto relative max-h-64 overflow-y-auto has-[[data-file-detail]]:max-h-[min(70vh,36rem)] overscroll-contain rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
     >
-      <Level node={tree} depth={0} strongLabel={strongLabel} onOpen={onOpen} />
+      <Level node={tree} depth={0} {...rest} />
     </div>
   );
 }
 
-function Level({ node, depth, strongLabel, onOpen }: { node: Node; depth: number; strongLabel: string; onOpen: (path: string) => void }) {
+function Level({ node, depth, ...rest }: { node: Node; depth: number } & Shared) {
   const folders = [...node.folders.values()].sort((a, b) => a.name.localeCompare(b.name));
   const files = [...node.files].sort((a, b) => a.label.localeCompare(b.label));
   return (
     <ul className={cn("flex flex-col", depth > 0 && "ml-[7px] border-l border-border pl-2")}>
       {folders.map((f) => (
-        <FolderRow key={f.path} node={f} depth={depth} strongLabel={strongLabel} onOpen={onOpen} />
+        <FolderRow key={f.path} node={f} depth={depth} {...rest} />
       ))}
       {files.map((f) => (
-        <li key={f.title ?? f.label}>
-          <button
-            type="button"
-            onClick={() => onOpen(f.title ?? f.label)}
-            title={`${f.title ?? f.label}\nClick to open`}
-            className="group flex h-6 w-full min-w-0 items-center gap-1.5 rounded-sm pl-[18px] text-left text-[12px] transition-[background-color] hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          >
-            <File size={12} strokeWidth={1.75} aria-hidden className="shrink-0 text-subtle-foreground" />
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate font-mono text-[11px] transition-[color] group-hover:text-foreground",
-                f.strong ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {f.label}
-            </span>
-            {f.status && <span className="shrink-0 pr-1 font-mono text-[11px] text-subtle-foreground">{f.status}</span>}
-          </button>
-        </li>
+        <FileRow key={f.title ?? f.label} file={f} onOpen={rest.onOpen} detail={rest.detail} />
       ))}
     </ul>
   );
 }
 
-function FolderRow({ node, depth, strongLabel, onOpen }: { node: Node; depth: number; strongLabel: string; onOpen: (path: string) => void }): ReactNode {
+/** 1204 as 1.2k, so a large change leaves room for the file's name. The button's label has the full number. */
+const brief = (n: number) => (n < 1000 ? String(n) : `${n < 9950 ? (n / 1000).toFixed(1).replace(".0", "") : Math.round(n / 1000)}k`);
+
+function FileRow({ file: f, onOpen, detail }: { file: TreeFile } & Pick<Shared, "onOpen" | "detail">) {
+  const [open, setOpen] = useState(false);
+  const path = f.title ?? f.label;
+  const [added, removed] = f.lines ?? [0, 0];
+  return (
+    <li>
+      <div className="flex min-w-0 items-center gap-1 rounded-sm pr-1 pl-[18px] transition-[background-color] hover:bg-foreground/5">
+        <button
+          type="button"
+          onClick={() => onOpen(path)}
+          title={`${path}\nClick to open`}
+          className="group flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-[12px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <File size={12} strokeWidth={1.75} aria-hidden className="shrink-0 text-subtle-foreground" />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-mono text-[11px] transition-[color] group-hover:text-foreground",
+              f.strong ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {f.label}
+          </span>
+        </button>
+        {f.lines && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`Diff of ${f.label}: ${added} added, ${removed} removed`}
+            title={open ? "Hide the diff" : "Show the diff"}
+            onClick={() => setOpen(!open)}
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-sm px-1 font-mono text-[11px] tabular-nums transition-[background-color] hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          >
+            <span className="text-status-working">+{brief(added)}</span>
+            <span className="text-destructive">−{brief(removed)}</span>
+            <ChevronRight
+              size={12}
+              strokeWidth={2}
+              aria-hidden
+              className={cn("text-subtle-foreground transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
+            />
+          </button>
+        )}
+        {f.status && <span className="w-[11ch] shrink-0 text-right font-mono text-[11px] text-subtle-foreground">{f.status}</span>}
+      </div>
+      {open && f.lines && (
+        <div data-file-detail className="pl-[18px]">
+          {detail(path, `${f.lines.join()} ${f.status}`)}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FolderRow({ node, depth, ...rest }: { node: Node; depth: number } & Shared): ReactNode {
   const [open, setOpen] = useState(true);
   const Icon = open ? FolderOpen : Folder;
   return (
@@ -132,11 +179,11 @@ function FolderRow({ node, depth, strongLabel, onOpen }: { node: Node; depth: nu
         <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{node.name}</span>
         {node.strong > 0 && (
           <span className="shrink-0 pr-1 font-mono text-[11px] text-subtle-foreground tabular-nums">
-            {node.strong} {strongLabel}
+            {node.strong} {rest.strongLabel}
           </span>
         )}
       </button>
-      {open && <Level node={node} depth={depth + 1} strongLabel={strongLabel} onOpen={onOpen} />}
+      {open && <Level node={node} depth={depth + 1} {...rest} />}
     </li>
   );
 }

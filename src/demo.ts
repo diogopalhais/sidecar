@@ -1,5 +1,5 @@
 // Sample sessions for checking every state and the worst data. Open /?demo.
-import type { ActivityData, BranchStatus, PrDetail, RepoWork, Session, Snapshot } from "../core/types.ts";
+import type { ActivityData, BranchStatus, DiffPart, PrDetail, RepoWork, Session, Snapshot, Standup } from "../core/types.ts";
 
 function demoActivity(now: number): ActivityData {
   const s = 1000;
@@ -272,8 +272,8 @@ export function demoSnapshot(): Snapshot {
         files: {
           ahead: 1,
           edited: [
-            { path: "/Users/me/projects/site/README.md", label: "README.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
-            { path: "/Users/me/projects/site/docs/install.md", label: "docs/install.md", uncommitted: true, outside: false, root: "/Users/me/projects/site" },
+            { path: "/Users/me/projects/site/README.md", label: "README.md", uncommitted: true, added: 3, removed: 1, outside: false, root: "/Users/me/projects/site" },
+            { path: "/Users/me/projects/site/docs/install.md", label: "docs/install.md", uncommitted: true, added: 1204, removed: 380, outside: false, root: "/Users/me/projects/site" },
             { path: "/Users/me/projects/site/package.json", label: "package.json", uncommitted: false, unpushed: true, outside: false },
             { path: "/Users/me/notes/readme-ideas.md", label: "~/notes/readme-ideas.md", uncommitted: false, outside: true },
           ],
@@ -501,6 +501,40 @@ export function demoSnapshot(): Snapshot {
       base({ key: "a2", parentKey: "a", title: "Record the before and after video", state: "working", branch: "fix/scrapbook-grid",
         action: { tool: "Bash", verb: "Running", target: "node record.mjs --frames 120", since: now - 20_000, done: false } }),
       base({ key: "h", title: "New registry status", state: "unknown", terminal: "other", terminalName: "vscode", registryStatus: "compacting", branch: "main" }),
+    ],
+  };
+}
+
+export const demoDiff: DiffPart[] = [
+  {
+    title: "Not committed",
+    patch: "@@ -1,5 +1,6 @@\n # Site\n \n-Run npm install, then npm start, and open the address it prints in your browser of choice.\n+## Install\n+\n+Run `pnpm dev`.\n \n",
+  },
+  { title: "3f2a91c Shorten the install section", patch: "@@ -10,3 +10,2 @@\n one\n-two\n three\n" },
+];
+
+export function demoStandup(now: number): Standup {
+  const hour = 3600_000;
+  const pr = (number: number, title: string, ago: number) => ({ number, title, at: now - ago * hour, url: `https://github.com/me/site/pull/${number}` });
+  return {
+    since: now - 48 * hour,
+    projects: [
+      {
+        key: "/Users/me/projects/site", name: "site", repo: "me/site", uncommitted: 3, ahead: 1,
+        shipped: [
+          pr(12, "Faster section pages, with images that keep their place while they load and a much longer title than fits", 2),
+          pr(11, "Dark theme by default", 20),
+          ...[1, 2, 3, 4, 5].map((i) => ({ title: `Scrapbook: spread ${i}`, at: now - (24 + i) * hour, url: `https://github.com/me/site/commit/${i}` })),
+        ],
+        open: [{ ...pr(13, "Add the uses page", 1), draft: true }],
+        sessions: [
+          { id: "a", title: "Scrapbook layout fix", text: "The grid fits at 320px and up. Next, look at the phone screenshots and say if the gaps are right.", at: now - 60_000 },
+          { id: "z", title: "Lighthouse pass", text: "Every page scores over 95.", at: now - 26 * hour },
+        ],
+        later: [{ title: "The scrapbook images have no width and height, so they shift on load", at: now - hour }],
+      },
+      { key: "/Users/me/projects/notes-tool", name: "notes-tool", shipped: [], open: [], later: [], uncommitted: 0, ahead: 0,
+        sessions: [{ id: "n", title: "Notes tool: first version", at: now - 4 * hour }] },
     ],
   };
 }

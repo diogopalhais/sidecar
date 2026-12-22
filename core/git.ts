@@ -5,6 +5,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
+import { parseNumstat, type Lines } from "./diff.ts";
 
 const run = promisify(execFile);
 const TTL = 5000;
@@ -15,6 +16,8 @@ export interface GitState {
   branch?: string;
   /** Absolute paths of changed, added, deleted and untracked files. */
   uncommitted: Set<string>;
+  /** Those of them that git does not track yet. */
+  untracked: Set<string>;
   /** The commit checked out. */
   head?: string;
   /** Commits on this branch not yet on its upstream, or on no remote branch when it has no upstream; undefined without a remote. */
@@ -113,6 +116,7 @@ async function read(cwd: string): Promise<GitState | undefined> {
 /** Reads `git status --porcelain=v2 --branch` output. */
 export function parseStatus(output: string, root: string): GitState {
   const uncommitted = new Set<string>();
+  const untracked = new Set<string>();
   let ahead: number | undefined;
   let behind: number | undefined;
   let branch: string | undefined;
@@ -126,14 +130,20 @@ export function parseStatus(output: string, root: string): GitState {
     else if (line.startsWith("1 ")) uncommitted.add(join(root, line.split(" ").slice(8).join(" ")));
     else if (line.startsWith("2 ")) uncommitted.add(join(root, line.split(" ").slice(9).join(" ").split("\t")[0]!));
     else if (line.startsWith("u ")) uncommitted.add(join(root, line.split(" ").slice(10).join(" ")));
-    else if (line.startsWith("? ")) uncommitted.add(join(root, line.slice(2)));
+    else if (line.startsWith("? ")) {
+      uncommitted.add(join(root, line.slice(2)));
+      untracked.add(join(root, line.slice(2)));
+    }
   }
-  return { root, branch, head, uncommitted, ahead, behind };
+  return { root, branch, head, uncommitted, untracked, ahead, behind };
 }
 
 export interface Commit {
+  id: string;
+  subject: string;
   at: number; // ms
   files: string[]; // absolute paths
+  lines: Map<string, Lines>; // added and removed in each; none for a binary file
 }
 
 export interface Commits {
@@ -143,6 +153,8 @@ export interface Commits {
   unpushed: Set<string>;
   /** Files in those commits that the folder has checked out: a worktree also sees the other worktrees' branches. */
   here: Set<string>;
+  /** The commits since that time that the folder has checked out. */
+  history: Commit[];
   remote: boolean;
 }
 
@@ -156,16 +168,16 @@ export function commitsSince(git: GitState, since: number, now = Date.now()): Pr
   const sig = [git.branch, git.head, git.ahead].join();
   const hit = commitCache.get(key);
   if (hit && hit.sig === sig && now - hit.at < COMMITS_TTL) return hit.value;
-  const value = readCommits(git, since).catch(() => ({ made: [], unpushed: new Set<string>(), here: new Set<string>(), remote: false }));
+  const value = readCommits(git, since).catch(() => ({ made: [], unpushed: new Set<string>(), here: new Set<string>(), history: [], remote: false }));
   commitCache.set(key, { at: now, sig, value });
   return value;
 }
 
 async function readCommits({ root, head }: GitState, since: number): Promise<Commits> {
-  if (!head) return { made: [], unpushed: new Set(), here: new Set(), remote: false };
+  if (!head) return { made: [], unpushed: new Set(), here: new Set(), history: [], remote: false };
   const opts = { cwd: root, timeout: 8000, maxBuffer: 32 * 1024 * 1024 };
   const log = async (...which: string[]) => {
-    const args = ["-c", "core.quotePath=false", "log", "--format=%x01%ct", "--name-only", "--no-renames", "-n", String(MAX_COMMITS), ...which];
+    const args = ["-c", "core.quotePath=false", "log", "--format=%x01%ct %H %s", "--numstat", "--no-renames", "-n", String(MAX_COMMITS), ...which];
     return parseLog((await run("git", args, opts)).stdout, root);
   };
   const remote = !!(await run("git", ["remote"], opts)).stdout.trim();
@@ -174,13 +186,15 @@ async function readCommits({ root, head }: GitState, since: number): Promise<Com
     log(`--since=${Math.floor(since / 1000)}`, "HEAD"),
     remote ? log("--branches", "HEAD", "--not", "--remotes") : [],
   ]);
-  return { made, unpushed: new Set(local.flatMap((c) => c.files)), here: new Set(here.flatMap((c) => c.files)), remote };
+  return { made, unpushed: new Set(local.flatMap((c) => c.files)), here: new Set(here.flatMap((c) => c.files)), history: here, remote };
 }
 
-/** Reads `git log --format=%x01%ct --name-only`. */
+/** Reads `git log --format="%x01%ct %H %s" --numstat`. */
 export function parseLog(output: string, root: string): Commit[] {
   return output.split("\x01").slice(1).map((entry) => {
-    const [at, ...files] = entry.split("\n").filter(Boolean);
-    return { at: Number(at) * 1000, files: files.map((f) => join(root, f)) };
+    const [head = "", ...stats] = entry.split("\n").filter(Boolean);
+    const [at, id = "", ...subject] = head.split(" ");
+    const files = stats.map((l) => join(root, l.split("\t").slice(2).join("\t")));
+    return { id, subject: subject.join(" "), at: Number(at) * 1000, files, lines: parseNumstat(stats.join("\n"), root) };
   });
 }

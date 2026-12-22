@@ -13,6 +13,7 @@ import { loadPorts } from "./core/ports.ts";
 import { githubAccounts } from "./core/repo.ts";
 import { newSession, recentFolders } from "./core/launch.ts";
 import { loadSettings, saveSettings } from "./core/settings.ts";
+import { standup } from "./core/standup.ts";
 import { Watcher } from "./core/watcher.ts";
 
 /** Reads a JSON body of at most 1 MB. */
@@ -238,6 +239,30 @@ function ward(): Plugin {
           },
         );
       });
+
+      // The last two days, and the diff of one changed file: both read when the window asks.
+      for (const [path, read] of [
+        ["/api/standup", () => standup()],
+        ["/api/diff", (q: URLSearchParams) => watcher.diff(q.get("key") ?? "", q.get("path") ?? "")],
+      ] as const) {
+        server.middlewares.use(path, (req, res) => {
+          if (req.method !== "GET") {
+            res.statusCode = 405;
+            return res.end();
+          }
+          read(new URL(req.url ?? "", "http://x").searchParams).then(
+            (data) => {
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify(data));
+            },
+            (error: Error) => {
+              res.statusCode = 409;
+              res.setHeader("Content-Type", "text/plain; charset=utf-8");
+              res.end(error.message);
+            },
+          );
+        });
+      }
 
       // Opens a web link in your default browser. iTerm's Toolbelt drops links that open a new window.
       server.middlewares.use("/api/open-url", (req, res) => {

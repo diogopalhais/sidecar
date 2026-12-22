@@ -22,7 +22,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 
 - **Live state:** working, waiting, idle or in the background, with the tool it runs now. Sessions are grouped by project, in an order that does not change.
 - **Progress:** the steps of its task list, its subagents and the sessions it started, and its recent activity.
-- **Changes:** every file it changed, also through shell commands and subagents, and how far each one got: uncommitted, not pushed or pushed. Click a file to open it in its default app; scripts and TypeScript open in your editor. This comes from git on your Mac, so a commit, a push or a missing remote never hides a change.
+- **Changes:** every file it changed, also through shell commands and subagents, and how far each one got: uncommitted, not pushed or pushed. Click a file to open it in its default app; scripts and TypeScript open in your editor. Each file shows its lines added and removed, and a click on them shows the diff. This comes from git on your Mac, so a commit, a push or a missing remote never hides a change.
 - **Its pull request:** whether it can merge and what stops it, the checks that fail or still run, and the reviews, comments and unresolved threads. It follows the branch the session pushed, also in another repo or worktree.
 - **Cost and limits:** its cost, how full its context is, its model and its permission mode.
 - **What Claude reports:** issues, decisions, risks, insights, milestones and follow-ups, which Claude sends as it works.
@@ -31,6 +31,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 
 - **Today's totals:** sessions by state, the time they waited on you, the day's cost, lines added and removed, and your plan's usage limits with the time each one resets.
 - **Each project in one panel:** an **Agents** tab with its sessions, a **Repo** tab with its GitHub details, the pull requests and CI checks that need you and the commits not pushed yet, and a **Services** tab with what its sessions left running. A tab's count turns amber when it holds something that waits on you.
+- **Standup:** the last two days, per project: the pull requests and commits that shipped, what is still open, what each session worked on and what Claude left for later. Copy it as text to paste in a chat.
 - **Services:** every dev server and other process that listens on a port, with who started it (a session and its agent, you in a terminal, or launchd) and how. Services left by ended sessions are marked, so leftovers are easy to find.
 - **Insights, scheduled tasks and background jobs** from every session, in one list each.
 - **Your setup:** the CLAUDE.md, settings, MCP and memory files that shape each run, and your skills with 30 days of use. Each file opens in the editor you pick.

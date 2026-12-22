@@ -101,7 +101,8 @@ async function nearbyRepos(recent: RecentFolder[], limit: number) {
   return found.sort((a, b) => b.lastUsed - a.lastUsed).slice(0, limit);
 }
 
-async function tail(path: string, bytes: number) {
+/** The last part of a file, from its first whole line. */
+export async function tail(path: string, bytes: number) {
   const file = await open(path, "r").catch(() => undefined);
   if (!file) return "";
   try {

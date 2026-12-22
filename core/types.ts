@@ -171,7 +171,7 @@ export interface Session {
  */
 export interface FileChanges {
   /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
-  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; unpushed?: boolean; outside: boolean; root?: string; copy?: boolean }[]; // unpushed: committed, and not on the remote; root: its repo; outside: in no git repo; copy: another worktree lists the same file
+  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; unpushed?: boolean; outside: boolean; root?: string; copy?: boolean; added?: number; removed?: number }[]; // added, removed: lines, when git can count them; unpushed: committed, and not on the remote; root: its repo; outside: in no git repo; copy: another worktree lists the same file
   more?: number; // changed files beyond those listed
   ahead?: number; // commits not yet pushed, each counted once, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
@@ -182,6 +182,49 @@ export interface LocalRun {
   dir: string; // where it runs
   command: string; // "pnpm run dev"
   script: string; // what a package.json script holds, such as "vite --host"; "" for a Makefile target
+}
+
+/** One part of a file's diff: the changes not committed, or one commit. */
+export interface DiffPart {
+  title: string;
+  patch: string; // from its first @@ line
+  binary?: boolean;
+  cut?: boolean; // too long to send whole
+}
+
+/** Something that reached the default branch: a merged pull request, or a commit pushed without one. */
+export interface Shipped {
+  title: string;
+  at: number;
+  url?: string;
+  number?: number; // the pull request's
+}
+
+/** What a session worked on, from its transcript. */
+export interface StandupSession {
+  id: string; // Claude Code's session id
+  title: string;
+  text?: string; // Claude Code's recap, or the first sentence of the last reply
+  at: number; // last active
+}
+
+export interface StandupProject {
+  key: string;
+  name: string;
+  repo?: string;
+  shipped: Shipped[]; // each list is newest first
+  open: (Shipped & { draft: boolean })[]; // your open pull requests that moved
+  sessions: StandupSession[];
+  later: { title: string; at: number }[]; // follow-ups Claude reported
+  uncommitted: number; // files, now
+  ahead: number; // commits not pushed, now
+}
+
+/** The last two days, the latest project first. */
+export interface Standup {
+  since: number;
+  projects: StandupProject[];
+  error?: string; // why the pull requests are missing
 }
 
 /** A plan file a session wrote for you to approve. */

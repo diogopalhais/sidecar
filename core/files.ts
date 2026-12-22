@@ -9,6 +9,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { setCommits, uncommittedLines } from "./diff.ts";
 import { commitsSince, commonDir, gitState, repoRoot, type GitState } from "./git.ts";
 import { ownerOf } from "./owner.ts";
 import type { OtherSession, ShellRun } from "./shell.ts";
@@ -40,6 +41,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
   const owner = await ownerOf(cwd, shell, others, now);
   const shellRoots = owner.roots;
   const seen = new Set(files.map((f) => f.path));
+  const byTool = new Set(seen);
   for (const root of shellRoots) {
     const git = await gitState(root, now);
     if (!git || git.uncommitted.size > MAX_SCAN) continue;
@@ -74,6 +76,21 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     const { unpushed, remote } = await commitsSince(git, since, now);
     f.pushed = remote && !unpushed.has(f.path);
     f.unpushed = (remote && !f.pushed) || undefined;
+  }
+
+  // Lines: those not committed, and those of the session's commits that the folder has checked out.
+  for (const f of files) {
+    const git = f.root ? await gitState(f.root, now) : undefined;
+    if (!git) continue;
+    const mine = (await commitsSince(git, since, now)).history.filter(
+      (c) => c.files.includes(f.path) && (byTool.has(f.path) || owner.mine(f.root!, c.at)),
+    );
+    setCommits(f, mine);
+    const counts = mine.flatMap((c) => c.lines.get(f.path) ?? []);
+    if (f.uncommitted && git.uncommitted.size <= MAX_SCAN) counts.push(...((await uncommittedLines(git)).get(f.path) ?? []));
+    if (!counts.length) continue;
+    f.added = counts.reduce((n, x, i) => (i % 2 ? n : n + x), 0);
+    f.removed = counts.reduce((n, x, i) => (i % 2 ? n + x : n), 0);
   }
 
   // Unpushed commits: in the repos of edited files, and in Bash repos when a commit was made during a run.

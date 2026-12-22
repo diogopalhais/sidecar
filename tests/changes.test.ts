@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileChanges } from "../core/files.ts";
+import { fileDiff } from "../core/diff.ts";
 import { needsEditor } from "../core/editor.ts";
 import { toSync } from "../core/sync.ts";
 import { sessionWork } from "../core/work.ts";
@@ -164,4 +165,27 @@ test("a file whose default app would run it, or play it, opens in the editor", (
   for (const path of ["/r/dev.sh", "/r/x.command", "/r/a.ts", "/r/a.mts"]) assert.ok(needsEditor(path, 0o644), path);
   assert.ok(needsEditor("/r/bin/ward", 0o755));
   for (const path of ["/r/a.tsx", "/r/README.md", "/r/logo.png", "/r/ports.env"]) assert.ok(!needsEditor(path, 0o644), path);
+});
+
+test("each file has its line counts, and its diff in parts: not committed, then the session's commits", async () => {
+  const dir = await repo(true);
+  const from = Date.now() - 1000;
+  await writeFile(join(dir, "old.ts"), "b\nc\n");
+  await writeFile(join(dir, "pic.png"), Buffer.from([0, 1, 2]));
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "one: with a colon");
+  await appendFile(join(dir, "old.ts"), "d\n");
+  await writeFile(join(dir, "a é.ts"), "1\n2");
+  const files = (await fileChanges(dir, new Set(), [{ paths: [dir], from, to: Date.now() + 1000 }], Date.now() + 60_000))!;
+  const file = (name: string) => files.edited.find((f) => f.label === name)!;
+  assert.deepEqual([file("old.ts").added, file("old.ts").removed], [3, 1]); // 2 and 1 in the commit, 1 since
+  assert.deepEqual([file("a é.ts").added, file("a é.ts").removed], [2, 0]);
+  assert.equal(file("pic.png").added, undefined);
+
+  const parts = await fileDiff(file("old.ts"));
+  assert.deepEqual(parts.map((p) => p.title.replace(/^[0-9a-f]{7} /, "")), ["Not committed", "one: with a colon"]);
+  assert.match(parts[0]!.patch, /^@@ .*\n b\n c\n\+d\n$/);
+  assert.match(parts[1]!.patch, /\n-a\n\+b\n\+c\n$/);
+  assert.match((await fileDiff(file("a é.ts")))[0]!.patch, /\+1\n\+2/);
+  assert.equal((await fileDiff(file("pic.png")))[0]!.binary, true);
 });

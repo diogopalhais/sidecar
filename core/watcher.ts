@@ -27,6 +27,7 @@ import { runningApp } from "./running.ts";
 import { localRepo, parseGithubRemote } from "./repo.ts";
 import { pathFor, readSetup, readSkills } from "./setup.ts";
 import { SkillUsageScanner } from "./skill-usage.ts";
+import { fileDiff } from "./diff.ts";
 import { editors, openFile, openInEditor } from "./editor.ts";
 import { readJobs } from "./jobs.ts";
 import { ServiceScanner, type FoundService } from "./services.ts";
@@ -211,6 +212,13 @@ export class Watcher {
     const s = this.tracked.get(key)?.session;
     if (!s?.files?.edited.some((f) => f.path === path)) throw new Error("That file is not in this session's changes any more.");
     await openFile(path);
+  }
+
+  /** The diff of a file from the session's Changes list. */
+  async diff(key: string, path: string) {
+    const file = this.tracked.get(key)?.session.files?.edited.find((f) => f.path === path);
+    if (!file) throw new Error("That file is not in this session's changes any more.");
+    return fileDiff(file);
   }
 
   private async planOf(key: string) {
