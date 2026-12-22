@@ -32,7 +32,7 @@
   --destructive: oklch(0.55 0.2 20);
 
   --status-working: oklch(0.58 0.13 150);
-  --status-working-surface: oklch(0.97 0.025 150);
+  --status-working-surface: oklch(0.98 0.014 150);
   --status-waiting: oklch(0.66 0.17 45);
   --status-waiting-foreground: oklch(0.52 0.15 42);
   --status-waiting-surface: oklch(0.965 0.03 60);
@@ -53,7 +53,7 @@
   --destructive: oklch(0.68 0.18 20);
 
   --status-working: oklch(0.74 0.12 150);
-  --status-working-surface: oklch(0.235 0.022 150);
+  --status-working-surface: oklch(0.235 0.017 150);
   --status-waiting: oklch(0.74 0.15 50);
   --status-waiting-foreground: oklch(0.8 0.12 55);
   --status-waiting-surface: oklch(0.27 0.04 48);

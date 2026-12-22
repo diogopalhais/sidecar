@@ -69,7 +69,7 @@ body {
 /*
  * A working card carries a thin strip of green dots along its top edge, and a
  * short run of brighter dots travels along it in pixel steps, like a scanner:
- * enough to see the card is busy, without colouring the card. The strip sits
+ * with the card's green tint, it says the card is busy. The strip sits
  * on the card's own layer, and it rests, without the moving run, under
  * reduced motion.
  */

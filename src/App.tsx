@@ -649,11 +649,12 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
         "enter relative rounded-lg transition-colors duration-200",
         // The card the keyboard acts on.
         "outline-ring/60 has-[[data-shortcut=fold]:focus-visible]:outline-1",
-        // Only a session that waits on you is tinted, so the orange stands out. The others are
-        // plain cards: the creature's pose, the status word and, while it works, a band of
-        // green dots crossing the card say the rest. A session started inside another is a
+        // Orange waits on you, green works, and the others are plain cards. The creature's pose,
+        // the status word and, while it works, a band of green dots crossing the card say the
+        // same without the colour. A session started inside another is a
         // plain row on its parent's card, on the thread line.
         nested ? "rounded-md" : "border border-border bg-card",
+        s.state === "working" && "border border-status-working/25 bg-status-working-surface",
         s.state === "waiting" && "border border-status-waiting/40 bg-status-waiting-surface",
         s.state === "background" && !nested && "bg-muted/60",
         ended && "opacity-60",
