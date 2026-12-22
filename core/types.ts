@@ -164,12 +164,13 @@ export interface Session {
 }
 
 /**
- * Files a session changed: every file it edited with its Edit and Write tools, and the
- * uncommitted files that changed while one of its Bash commands ran (see core/shell.ts).
+ * Files a session and its subagents changed: with the edit tools, or through Bash (see
+ * core/files.ts). Uncommitted files first, then committed, then pushed.
  */
 export interface FileChanges {
   /** label: the path inside its repo, with the repo's name when it is not the session's own repo. */
-  edited: { path: string; label: string; uncommitted: boolean; outside: boolean }[]; // outside: in no git repo
+  edited: { path: string; label: string; uncommitted: boolean; pushed?: boolean; outside: boolean }[]; // outside: in no git repo
+  more?: number; // changed files beyond those listed
   ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
 }

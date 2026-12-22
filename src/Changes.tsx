@@ -7,7 +7,7 @@ import { FileTree } from "@/components/file-tree/file-tree";
 export function changesSummary(files: FileChanges) {
   const uncommitted = files.edited.filter((f) => f.uncommitted).length;
   return [
-    `${files.edited.length} edited`,
+    `${files.edited.length + (files.more ?? 0)} edited`,
     uncommitted > 0 && `${uncommitted} uncommitted`,
     files.ahead ? `${files.ahead} unpushed` : false,
   ]
@@ -16,13 +16,13 @@ export function changesSummary(files: FileChanges) {
 }
 
 /**
- * Changes: the files the session changed, as a folder tree. Claude Code tracks only its Edit and
- * Write tools, so a file changed through Bash is listed while it is uncommitted.
+ * Changes: every file the session changed, as a folder tree, with how far each one got:
+ * uncommitted, committed or pushed.
  */
 export function Changes({ session: s }: { session: Session }) {
   const [open, setOpen] = useOpen(`ward.fold.files.${s.key}`, false);
   const files = s.files;
-  if (!files?.edited.length) return null;
+  if (!files) return null;
 
   return (
     <ChainOfThought open={open} onOpenChange={setOpen} className="mt-2">
@@ -35,12 +35,12 @@ export function Changes({ session: s }: { session: Session }) {
           files={files.edited.map((f) => ({
             label: f.label,
             title: f.path,
-            status: f.uncommitted ? "uncommitted" : f.outside ? "not in git" : "committed",
+            status: f.uncommitted ? "uncommitted" : f.outside ? "not in git" : f.pushed ? "pushed" : "committed",
             strong: f.uncommitted,
           }))}
           strongLabel="uncommitted"
         />
-        <p className="mt-1.5 text-[11px] text-subtle-foreground">Files changed by shell commands are listed until they are committed.</p>
+        {files.more && <p className="mt-1.5 text-[11px] text-subtle-foreground">and {files.more} more</p>}
       </ChainOfThoughtContent>
     </ChainOfThought>
   );

@@ -80,6 +80,8 @@ test("file changes: Bash edits and commits in a linked repo, and Edit paths thro
   const pushed = (await fileChanges(base, new Set(), later))!;
   assert.equal(pushed.ahead, 1);
   assert.deepEqual(pushed.unpushedIn, [repo]);
-  assert.deepEqual(pushed.edited, []);
+  // The commit's files stay listed, now as committed.
+  const committedFiles = pushed.edited.filter((f) => !f.uncommitted && !f.pushed).map((f) => f.label).sort();
+  assert.deepEqual(committedFiles, ["skills/taste/SKILL.md", "skills/taste/rules.md", "skills/taste/theirs.md"]);
   assert.equal(await fileChanges(base, new Set(), shell, committed), undefined); // no run when that commit was made
 });

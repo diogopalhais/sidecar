@@ -7,11 +7,11 @@ import { open, stat } from "node:fs/promises";
 import { Activity } from "./activity.ts";
 import { REPORT_TOOLS, Reports } from "./reports.ts";
 import { describe } from "./describe.ts";
-import { shellPaths, type ShellRun } from "./shell.ts";
+import type { ShellRun } from "./shell.ts";
+import { SubagentLogs, ToolLog } from "./tool-log.ts";
 import type { CurrentAction, Step, StepStatus, Waiting } from "./types.ts";
 
 const MAX_FIRST_READ = 4 * 1024 * 1024; // on first read, only the last 4 MB
-const MAX_SHELL_RUNS = 300;
 
 interface PendingTool {
   name: string;
@@ -40,13 +40,23 @@ export class TranscriptReader {
   action?: CurrentAction;
   /** Claude Code's latest "while you were away" summary. */
   recap?: { text: string; at: number };
-  /** Files edited with the Edit and Write tools, from Claude Code's file history records. */
-  edited = new Set<string>();
-  /** Bash calls, oldest first: what they named and when they ran. Changes made through Bash are found from these. */
-  shell: ShellRun[] = [];
-  private shellById = new Map<string, ShellRun>();
+  private fileHistory = new Set<string>();
+  private log = new ToolLog();
+  private subagents: SubagentLogs;
 
-  constructor(readonly path: string) {}
+  constructor(readonly path: string) {
+    this.subagents = new SubagentLogs(path);
+  }
+
+  /** Files changed with the edit tools, by the session (from Claude Code's file history) and its subagents. */
+  get edited(): Set<string> {
+    return new Set([...this.fileHistory, ...this.subagents.logs.flatMap((l) => [...l.edited])]);
+  }
+
+  /** Bash calls of the session and its subagents: what they named and when they ran. Changes made through Bash are found from these. */
+  get shell(): ShellRun[] {
+    return [this.log, ...this.subagents.logs].flatMap((l) => l.shell);
+  }
 
   /** The session's task list, in creation order. */
   get steps(): Step[] {
@@ -68,6 +78,7 @@ export class TranscriptReader {
 
   /** Reads what was added since the last call. Returns true when something changed. */
   async update(): Promise<boolean> {
+    await this.subagents.update();
     const info = await stat(this.path);
     if (info.size < this.offset) {
       // The file was replaced. Start again.
@@ -78,9 +89,8 @@ export class TranscriptReader {
       this.stepMap.clear();
       this.activity = new Activity();
       this.reports = new Reports();
-      this.edited.clear();
-      this.shell = [];
-      this.shellById.clear();
+      this.fileHistory.clear();
+      this.log = new ToolLog();
       this.recap = undefined;
     }
     if (info.size === this.offset) return false;
@@ -91,8 +101,8 @@ export class TranscriptReader {
     const handle = await open(this.path, "r");
     try {
       if (start > 0 && this.offset === 0) {
-        // The task list and reports can start long before the last 4 MB:
-        // read only their records from the part that is skipped.
+        // The task list, reports and changes can start long before the last
+        // 4 MB: read only their records from the part that is skipped.
         const head = Buffer.alloc(start);
         await handle.read(head, 0, start, 0);
         for (const line of head.toString("utf8").split("\n")) {
@@ -103,6 +113,8 @@ export class TranscriptReader {
             REPORT_TOOLS.some((tool) => line.includes(tool)) ||
             line.includes('"away_summary"') ||
             line.includes('"file-history-') ||
+            line.includes('"name":"Bash"') ||
+            line.includes('"tool_result"') ||
             line.includes('"is_error":true')
           ) {
             this.line(line, true);
@@ -124,7 +136,7 @@ export class TranscriptReader {
     return true;
   }
 
-  /** headOnly: a record from the skipped head, read for tasks and reports only. */
+  /** headOnly: a record from the skipped head, read for tasks, reports and changes only. */
   private line(line: string, headOnly = false) {
     let record: any;
     try {
@@ -136,6 +148,7 @@ export class TranscriptReader {
     const message = record.message;
     this.reports.record(record);
     this.history(record);
+    this.log.record(record);
     if (headOnly) {
       if (message && Array.isArray(message.content)) this.tasks(record, message.content);
       return;
@@ -171,13 +184,6 @@ export class TranscriptReader {
         if (block?.type !== "tool_use") continue;
         const input = (block.input ?? {}) as Record<string, unknown>;
         this.pending.set(block.id, { name: block.name, input, since: time });
-        if (block.name === "Bash" && typeof input.command === "string") {
-          const cwd = typeof record.cwd === "string" ? record.cwd : undefined;
-          const run: ShellRun = { paths: shellPaths(input.command, cwd), from: time };
-          this.shell.push(run);
-          this.shellById.set(block.id, run);
-          if (this.shell.length > MAX_SHELL_RUNS) this.shell.shift();
-        }
         this.action = { tool: block.name, ...describe(block.name, input), since: time, done: false };
       }
     }
@@ -190,11 +196,6 @@ export class TranscriptReader {
       for (const block of message.content as any[]) {
         if (block?.type === "tool_result") {
           this.pending.delete(block.tool_use_id);
-          const run = this.shellById.get(block.tool_use_id);
-          if (run) {
-            run.to = time;
-            this.shellById.delete(block.tool_use_id);
-          }
           if (this.action && this.pending.size === 0) this.action = { ...this.action, done: true };
         } else if (block?.type === "text" && !record.isMeta) {
           this.prompt(block.text, time);
@@ -255,9 +256,9 @@ export class TranscriptReader {
       if (!this.recap || at >= this.recap.at) this.recap = { text: record.content.trim(), at };
     }
     if (record.type === "file-history-snapshot") {
-      for (const path of Object.keys(record.snapshot?.trackedFileBackups ?? {})) this.edited.add(path);
+      for (const path of Object.keys(record.snapshot?.trackedFileBackups ?? {})) this.fileHistory.add(path);
     }
-    if (record.type === "file-history-delta" && typeof record.trackingPath === "string") this.edited.add(record.trackingPath);
+    if (record.type === "file-history-delta" && typeof record.trackingPath === "string") this.fileHistory.add(record.trackingPath);
   }
 
   private prompt(text: string, time: number) {
@@ -268,8 +269,7 @@ export class TranscriptReader {
     this.lastPromptAt = time;
     this.lastReply = undefined;
     this.pending.clear();
-    for (const run of this.shellById.values()) run.to ??= time; // interrupted: it never got a result
-    this.shellById.clear();
+    this.log.interrupt(time);
     this.action = undefined;
   }
 }

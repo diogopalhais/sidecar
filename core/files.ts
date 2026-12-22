@@ -1,17 +1,20 @@
-// The files a session changed, each in its own repo, with their git state.
-// Two sources: Claude Code's file history (Edit and Write), and the session's
-// Bash calls (see shell.ts). Paths are resolved through symlinks, because git
+// The files a session changed, each in its own repo, with their git state. All
+// of it is read on this Mac, and a commit or a push never takes a file off the
+// list. Three sources: the edit tools (Claude Code's file history), files that
+// changed on disk while one of the session's Bash calls ran (see shell.ts), and
+// the commits made during those calls. Paths are resolved through symlinks, because git
 // reports real paths: a skill edited through ~/.claude/skills/x, a link into a
 // repo, must match the repo's own path for that file.
 
 import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { gitState, repoRoot, type GitState } from "./git.ts";
+import { commitsSince, gitState, repoRoot, type GitState } from "./git.ts";
 import { duringRun, type ShellRun } from "./shell.ts";
 import type { FileChanges } from "./types.ts";
 
 const MAX_SCAN = 2000; // uncommitted files to check in one repo; more is a build folder, not edits
+const MAX_LIST = 500; // files sent to the window; the rest are counted
 const RETRY = 30_000; // a path that is in no repo yet is checked again after this
 
 /** The session's changed files. Undefined when there are none. */
@@ -26,42 +29,72 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     [...edited].map(async (raw) => {
       const path = await real(resolve(cwd, raw));
       const root = await repoRoot(dirname(path));
-      const git = root ? await gitState(root) : undefined;
-      return { path, label: label(path, root), root, uncommitted: !!git?.uncommitted.has(path), outside: !root };
+      const git = root ? await gitState(root, now) : undefined;
+      return { path, label: label(path, root), root, uncommitted: !!git?.uncommitted.has(path), pushed: false, outside: !root };
     }),
   );
 
   // Bash: uncommitted files that changed while one of the session's commands ran,
   // in the repos its commands named.
-  const shellRoots = new Set((await Promise.all(shell.flatMap((r) => r.paths).map(rootFor))).filter((r): r is string => !!r));
+  const shellRoots = new Set((await Promise.all([...new Set(shell.flatMap((r) => r.paths))].map(rootFor))).filter((r): r is string => !!r));
   const seen = new Set(files.map((f) => f.path));
   for (const root of shellRoots) {
-    const git = await gitState(root);
+    const git = await gitState(root, now);
     if (!git || git.uncommitted.size > MAX_SCAN) continue;
     const times = await mtimes(git);
     for (const path of git.uncommitted) {
       const at = times.get(path);
       if (seen.has(path) || at === undefined || !duringRun(shell, at, now)) continue;
       seen.add(path);
-      files.push({ path, label: label(path, root), root, uncommitted: true, outside: false });
+      files.push({ path, label: label(path, root), root, uncommitted: true, pushed: false, outside: false });
     }
+  }
+
+  // Bash: files in the commits made while one of the session's commands ran.
+  const since = shell.reduce((min, r) => Math.min(min, r.from), now) - 2000;
+  for (const root of shellRoots) {
+    const git = await gitState(root, now);
+    if (!git) continue;
+    for (const commit of (await commitsSince(git, since, now)).made) {
+      if (!duringRun(shell, commit.at, now)) continue;
+      for (const path of commit.files) {
+        if (seen.has(path)) continue;
+        seen.add(path);
+        files.push({ path, label: label(path, root), root, uncommitted: git.uncommitted.has(path), pushed: false, outside: false });
+      }
+    }
+  }
+
+  // A committed file is pushed once no commit that holds it is still only here.
+  for (const f of files) {
+    const git = f.root && !f.uncommitted ? await gitState(f.root, now) : undefined;
+    if (!git) continue;
+    const { unpushed, remote } = await commitsSince(git, since, now);
+    f.pushed = remote && !unpushed.has(f.path);
   }
 
   // Unpushed commits: in the repos of edited files, and in Bash repos when a commit was made during a run.
   const roots = new Set(files.map((f) => f.root).filter((r): r is string => !!r));
   for (const root of shellRoots) {
-    const git = await gitState(root);
+    const git = await gitState(root, now);
     if (git?.aheadTimes?.some((at) => duringRun(shell, at, now))) roots.add(root);
   }
   let ahead: number | undefined;
   const unpushedIn: string[] = [];
   for (const root of roots) {
-    const n = (await gitState(root))?.ahead;
+    const n = (await gitState(root, now))?.ahead;
     if (n !== undefined) ahead = (ahead ?? 0) + n;
     if (n) unpushedIn.push(root.replace(home, "~"));
   }
   if (!files.length && !ahead) return undefined;
-  return { ahead, unpushedIn: unpushedIn.length ? unpushedIn : undefined, edited: files.map(({ root: _, ...f }) => f) };
+  const rank = (f: { uncommitted: boolean; pushed: boolean }) => (f.uncommitted ? 0 : f.pushed ? 2 : 1);
+  files.sort((a, b) => rank(a) - rank(b)); // the work still to do is never cut
+  return {
+    ahead,
+    unpushedIn: unpushedIn.length ? unpushedIn : undefined,
+    edited: files.slice(0, MAX_LIST).map(({ root: _, ...f }) => f),
+    more: files.length > MAX_LIST ? files.length - MAX_LIST : undefined,
+  };
 }
 
 /** The real path, through symlinks. A deleted file keeps its name under its folder's real path. */

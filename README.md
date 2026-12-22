@@ -22,7 +22,7 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 
 - **Live state:** working, waiting, idle or in the background, with the tool it runs now. Sessions are grouped by project, in an order that does not change.
 - **Progress:** the steps of its task list, its subagents and the sessions it started, and its recent activity.
-- **Changes:** the files it edited, with their git state, and the lines it added and removed.
+- **Changes:** every file it changed, also through shell commands and subagents, and how far each one got: uncommitted, committed or pushed. This comes from git on your Mac, so a commit, a push or a missing remote never hides a change.
 - **Its pull request:** whether it can merge and what stops it, the checks that fail or still run, and the reviews, comments and unresolved threads. It follows the branch the session pushed, also in another repo or worktree.
 - **Cost and limits:** its cost, how full its context is, its model and its permission mode.
 - **What Claude reports:** issues, decisions, risks, insights, milestones and follow-ups, which Claude sends as it works.
