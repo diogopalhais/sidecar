@@ -63,7 +63,7 @@ pnpm dev
 
 Open <http://ward.localhost:29273>. Open <http://ward.localhost:29273/?demo> to see every state with sample sessions.
 
-Ward lists your sessions with no other setup. Hooks, a status line and a report tool add prompt details, cost and what Claude reports: see [Connect Claude Code](docs/setup.md).
+Ward lists your sessions with no other setup. **Connect Claude Code**, at the top of the window, adds the hooks and status line that give it prompt details, cost and context. To do it by hand, or to add the tool Claude reports with, see [the setup guide](docs/setup.md).
 
 ## Keep it beside your terminal
 
@@ -107,6 +107,8 @@ scripts/dev.sh my-branch   # check out my-branch in ../ward-dev (made from main 
 scripts/dev.sh             # serve what ../ward-dev has checked out
 scripts/dev.sh --stop      # stop the dev server; the folder stays
 ```
+
+To change the branch from the window, click the branch name in the dev page's header, or the branch button in the main Ward's header. It refuses while the dev folder has uncommitted files or an agent works in it. Branches from before the dev server cannot run there.
 
 Do the branch work in `~/projects/ward-dev`. A login agent keeps its server running, and it reloads as files change. The main server passes hooks and status lines on, so the dev page shows prompts and cost too. Only the main server plays the sound. The dev page says `dev` and its branch in the header. Merge the branch to main when it is ready, and http://ward.localhost:29273 shows it.
 

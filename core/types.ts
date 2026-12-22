@@ -403,10 +403,26 @@ export interface ServiceCall {
   at: number;
 }
 
+/** What of Ward is in Claude Code's settings. */
+export interface Connection {
+  hooks: boolean; // every event Ward reads
+  statusLine: "ward" | "other" | "none"; // other: one of your own
+}
+
+/** The dev server beside the main one: the branch it runs, and the ones it can run. */
+export interface DevState {
+  url: string;
+  branch: string; // checked out in the dev folder; "" on a detached HEAD
+  running?: { branch: string; pid?: number }; // what answers on the dev port
+  blocked?: string; // why the branch cannot change now
+  error?: string; // why the last switch failed
+  branches: { name: string; at: number; blocked?: string; plain?: boolean }[]; // plain: its page has no branch menu to come back with
+}
+
 export interface Snapshot {
   now: number;
   sound: boolean;
-  hooks: boolean; // true once any hook event has arrived
+  connection?: Connection; // undefined when Claude Code's settings cannot be read
   prs: PullRequests;
   /** The sessions' pushed branches and their pull requests, by "owner/name#branch". */
   branches: Record<string, BranchStatus>;

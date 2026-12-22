@@ -10,7 +10,8 @@ import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { commitsSince, gitState, repoRoot, type GitState } from "./git.ts";
-import { duringRun, type ShellRun } from "./shell.ts";
+import { ownerOf } from "./owner.ts";
+import type { OtherSession, ShellRun } from "./shell.ts";
 import type { FileChanges } from "./types.ts";
 
 const MAX_SCAN = 2000; // uncommitted files to check in one repo; more is a build folder, not edits
@@ -18,7 +19,7 @@ const MAX_LIST = 500; // files sent to the window; the rest are counted
 const RETRY = 30_000; // a path that is in no repo yet is checked again after this
 
 /** The session's changed files. Undefined when there are none. */
-export async function fileChanges(cwd: string, edited: Set<string>, shell: ShellRun[] = [], now = Date.now()): Promise<FileChanges | undefined> {
+export async function fileChanges(cwd: string, edited: Set<string>, shell: ShellRun[] = [], now = Date.now(), others: OtherSession[] = []): Promise<FileChanges | undefined> {
   const home = homedir();
   const own = await repoRoot(cwd);
   const label = (path: string, root?: string) =>
@@ -35,8 +36,9 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
   );
 
   // Bash: uncommitted files that changed while one of the session's commands ran,
-  // in the repos its commands named.
-  const shellRoots = new Set((await Promise.all([...new Set(shell.flatMap((r) => r.paths))].map(rootFor))).filter((r): r is string => !!r));
+  // in the repos those commands named (see owner.ts).
+  const owner = await ownerOf(cwd, shell, others, now);
+  const shellRoots = owner.roots;
   const seen = new Set(files.map((f) => f.path));
   for (const root of shellRoots) {
     const git = await gitState(root, now);
@@ -44,7 +46,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     const times = await mtimes(git);
     for (const path of git.uncommitted) {
       const at = times.get(path);
-      if (seen.has(path) || at === undefined || !duringRun(shell, at, now)) continue;
+      if (seen.has(path) || at === undefined || !owner.mine(root, at, path)) continue;
       seen.add(path);
       files.push({ path, label: label(path, root), root, uncommitted: true, pushed: false, outside: false });
     }
@@ -56,7 +58,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
     const git = await gitState(root, now);
     if (!git) continue;
     for (const commit of (await commitsSince(git, since, now)).made) {
-      if (!duringRun(shell, commit.at, now)) continue;
+      if (!owner.mine(root, commit.at)) continue;
       for (const path of commit.files) {
         if (seen.has(path)) continue;
         seen.add(path);
@@ -77,7 +79,7 @@ export async function fileChanges(cwd: string, edited: Set<string>, shell: Shell
   const roots = new Set(files.map((f) => f.root).filter((r): r is string => !!r));
   for (const root of shellRoots) {
     const git = await gitState(root, now);
-    if (git?.aheadTimes?.some((at) => duringRun(shell, at, now))) roots.add(root);
+    if (git?.aheadTimes?.some((at) => owner.mine(root, at))) roots.add(root);
   }
   let ahead: number | undefined;
   const unpushedIn: string[] = [];

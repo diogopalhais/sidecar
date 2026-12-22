@@ -88,3 +88,30 @@ test("a job's record: mode from its flags, PR links, repeats merged, newest firs
   assert.deepEqual(job.timeline.map((e) => e.state), ["blocked", "working"]);
   assert.deepEqual(job.sessionIds, ["a", "b"]);
 });
+
+test("cost and limits survive a restart; prompts, ended sessions and limits that reset do not", async () => {
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const path = `${await mkdtemp(`${(await import("node:os")).tmpdir()}/ward-hooks-`)}/status-lines.json`;
+  const now = Date.now();
+  const line = (id: string, cost: number) => ({
+    session_id: id,
+    cost: { total_cost_usd: cost },
+    rate_limits: { five_hour: { used_percentage: 10, resets_at: (now + 60_000) / 1000 }, seven_day: { used_percentage: 7, resets_at: (now + 600_000) / 1000 } },
+  });
+  const a = new HookStore(path);
+  a.status(line("one", 1));
+  a.status(line("two", 2));
+  a.event({ session_id: "one", hook_event_name: "Notification", notification_type: "permission_prompt", message: "x" });
+  a.event({ session_id: "two", hook_event_name: "SessionEnd" });
+  await a.save();
+
+  const b = new HookStore(path);
+  b.status(line("one", 5)); // arrived before the file was read
+  await b.load();
+  assert.equal(b.get("one")?.cost, 5);
+  const c = new HookStore(path);
+  await c.load(now + 120_000);
+  assert.deepEqual([c.get("one")?.cost, c.get("one")?.waiting, c.get("two"), c.limits?.fiveHour, c.limits?.week?.percent], [1, undefined, undefined, undefined, 7]);
+  await writeFile(path, "{ broken");
+  await new HookStore(path).load();
+});

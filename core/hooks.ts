@@ -5,6 +5,8 @@
 // status line gives cost and context use.
 
 import { describe } from "./describe.ts";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { Cron, Limits, Waiting } from "./types.ts";
 
 export interface HookInfo {
@@ -30,8 +32,48 @@ const CLEARS = new Set([
   "Interrupt",
 ]);
 
+const KEEP_MS = 7 * 86400_000; // a session with no status line for this long is not kept on disk
+/** What the status line said last. Kept on disk, so a restart does not blank it until each session runs again. */
+type Saved = Pick<HookInfo, "cost" | "contextPercent" | "linesAdded" | "linesRemoved" | "repo"> & { at: number };
+
 export class HookStore {
   private sessions = new Map<string, HookInfo>();
+  private saved = new Map<string, Saved>();
+  private saving?: ReturnType<typeof setTimeout>;
+
+  /** With a path, what the status line says is kept in that file. */
+  constructor(private path?: string) {}
+
+  /** Reads what was kept. A limit that has reset since is dropped, and what arrived already wins. */
+  async load(now = Date.now()) {
+    if (!this.path) return;
+    let file: { limits?: Limits; sessions?: Record<string, Saved> };
+    try {
+      file = JSON.parse(await readFile(this.path, "utf8"));
+    } catch {
+      return; // none yet, or not readable: it is written again at the next status line
+    }
+    const open = (l?: { percent: number; resetsAt: number }) => (l && l.resetsAt > now ? l : undefined);
+    const [fiveHour, week] = [open(file?.limits?.fiveHour), open(file?.limits?.week)];
+    if (fiveHour || week) this.limits ??= { fiveHour, week };
+    for (const [id, info] of Object.entries(file?.sessions ?? {})) {
+      if (!(now - info?.at < KEEP_MS) || this.saved.has(id)) continue;
+      this.saved.set(id, info);
+      const { at: _, ...rest } = info;
+      this.sessions.set(id, { ...rest, ...this.sessions.get(id) });
+    }
+  }
+
+  async save() {
+    clearTimeout(this.saving);
+    this.saving = undefined;
+    if (!this.path) return;
+    await mkdir(dirname(this.path), { recursive: true });
+    const next = `${this.path}.${process.pid}`;
+    await writeFile(next, JSON.stringify({ limits: this.limits, sessions: Object.fromEntries(this.saved) }), { mode: 0o600 });
+    await rename(next, this.path); // whole or not at all: the main and dev servers share it
+  }
+
   /** Account-wide, so the newest status line wins. */
   limits?: Limits;
 
@@ -110,6 +152,7 @@ export class HookStore {
     }
     if (name === "SessionEnd") {
       this.sessions.delete(id);
+      this.saved.delete(id);
       changed = true;
     }
     return changed;
@@ -136,6 +179,12 @@ export class HookStore {
     if (fiveHour || week) this.limits = { fiveHour, week };
     const repo = p.workspace?.repo;
     if (repo?.host === "github.com" && repo.owner && repo.name) info.repo = `${repo.owner}/${repo.name}`;
-    return before !== JSON.stringify([info, this.limits]);
+    const changed = before !== JSON.stringify([info, this.limits]);
+    if (changed) {
+      const { cost: c, contextPercent, linesAdded, linesRemoved, repo: r } = info;
+      this.saved.set(id, { cost: c, contextPercent, linesAdded, linesRemoved, repo: r, at: Date.now() });
+      this.saving ??= setTimeout(() => void this.save().catch((e) => console.warn("[ward] could not save the status lines", e)), 1000);
+    }
+    return changed;
   }
 }

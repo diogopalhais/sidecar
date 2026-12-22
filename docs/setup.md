@@ -2,6 +2,8 @@
 
 Ward lists your sessions with no setup: it reads the session files and transcripts that Claude Code already writes. Three additions in Claude Code give it more. Each one is optional.
 
+The **Connect Claude Code** button at the top of Ward adds the first two for you. It adds only what is missing, keeps a status line of your own, and saves the old file as `settings.json.before-ward`.
+
 The paths below assume you cloned Ward into `~/ward`. Change them if it lives somewhere else.
 
 ## Hooks: what a prompt asks and the permission mode

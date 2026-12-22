@@ -55,3 +55,10 @@ function expand(p: string, home: string): string | undefined {
 export function duringRun(runs: ShellRun[], at: number, now = Date.now()): boolean {
   return runs.some((r) => at >= r.from - SLACK && at <= (r.to ?? now) + SLACK);
 }
+
+/** What another session did, so its changes are not taken for this one's. */
+export interface OtherSession {
+  cwd: string;
+  edited: Set<string>;
+  shell: ShellRun[];
+}

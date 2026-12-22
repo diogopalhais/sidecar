@@ -6,6 +6,8 @@ import type { IncomingMessage } from "node:http";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { devState, switchDev } from "./core/dev-branch.ts";
+import { connect } from "./core/connect.ts";
 import { pickEditor } from "./core/editor.ts";
 import { loadPorts } from "./core/ports.ts";
 import { githubAccounts } from "./core/repo.ts";
@@ -134,7 +136,7 @@ function ward(): Plugin {
       server.middlewares.use("/api/instance", (_req, res) => {
         void currentBranch(server.config.root).then((branch) => {
           res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ app: "ward", dev: !IS_MAIN, branch }));
+          res.end(JSON.stringify({ app: "ward", dev: !IS_MAIN, branch, pid: process.pid }));
         });
       });
 
@@ -301,6 +303,52 @@ function ward(): Plugin {
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify(accounts));
         });
+      });
+
+      // The dev server's branch: GET lists what it can run, POST { branch } switches it.
+      server.middlewares.use("/api/dev", (req, res) => {
+        const busy = (root: string) =>
+          watcher.snapshot().sessions.find((s) => s.state === "working" && (s.cwd === root || s.cwd.startsWith(`${root}/`) || s.work?.some((w) => w.root === root)))?.title;
+        const fail = (error: Error) => {
+          res.statusCode = 409;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end(error.message);
+        };
+        if (req.method === "GET") {
+          return void devState(DEV_PORT, busy).then((state) => {
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify(state ?? null));
+          }, fail);
+        }
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        readJson(req)
+          .then((body) => switchDev(String((body as { branch?: unknown })?.branch ?? ""), DEV_PORT, busy))
+          .then(() => {
+            res.statusCode = 202; // the switch restarts the server, so it runs after this answer
+            res.end();
+          }, fail);
+      });
+
+      // Adds Ward's hooks and status line to Claude Code's settings, from the notice's button.
+      server.middlewares.use("/api/connect", (req, res) => {
+        if (!allowed(req)) {
+          res.statusCode = 403;
+          return res.end();
+        }
+        connect().then(
+          () => {
+            res.statusCode = 204;
+            res.end();
+          },
+          (error: Error) => {
+            res.statusCode = 409;
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(error.message);
+          },
+        );
       });
 
       // The editor that opens files from the Setup and Skills lists.

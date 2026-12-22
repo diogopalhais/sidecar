@@ -7,10 +7,10 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { promisify } from "node:util";
-import { rootFor } from "./files.ts";
 import { gitState, repoRoot, type GitState } from "./git.ts";
 import { parseGithubRemote } from "./repo.ts";
-import { duringRun, type ShellRun } from "./shell.ts";
+import { ownerOf } from "./owner.ts";
+import type { OtherSession, ShellRun } from "./shell.ts";
 import type { FileChanges, RepoWork } from "./types.ts";
 
 const run = promisify(execFile);
@@ -21,13 +21,14 @@ export async function sessionWork(
   shell: ShellRun[] = [],
   since: number,
   now = Date.now(),
+  others: OtherSession[] = [],
 ): Promise<RepoWork[] | undefined> {
   const own = await repoRoot(cwd);
   const edited = new Set((files?.edited ?? []).map((f) => f.root));
-  const named = new Set(await Promise.all([...new Set(shell.flatMap((r) => r.paths))].map(rootFor)));
+  const owner = await ownerOf(cwd, shell, others, now);
 
   const out: RepoWork[] = [];
-  for (const root of new Set([own, ...edited, ...named])) {
+  for (const root of new Set([own, ...edited, ...owner.roots])) {
     if (!root) continue;
     const git = await gitState(root, now);
     if (!git) continue;
@@ -37,7 +38,7 @@ export async function sessionWork(
     const uncommitted = mine.filter((f) => f.uncommitted).length;
     const ahead = files?.unpushedIn?.includes(dir) ? (git.ahead ?? 0) : 0;
     // The last commit is this session's. If not, another folder may have moved on to someone else's branch since.
-    const tip = meta.at !== undefined && ((edited.has(root) && meta.at >= since) || duringRun(shell, meta.at, now));
+    const tip = meta.at !== undefined && ((edited.has(root) && meta.at >= since) || owner.mine(root, meta.at));
     const branch = !!meta.sha && git.branch !== meta.base;
     if (!(uncommitted || ahead || (root === own ? mine.length || branch : tip))) continue;
     out.push({

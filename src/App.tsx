@@ -18,6 +18,8 @@ import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
 import { Changes } from "./Changes.tsx";
+import { DevButton, DevMarker, useInstance } from "./DevServer.tsx";
+import { ConnectNotice } from "./Connect.tsx";
 import { WorkFlow } from "./Flow.tsx";
 import { BranchesProvider, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
 import { PlanCard } from "./Plan.tsx";
@@ -39,6 +41,7 @@ export function App() {
   const keys = useShortcuts();
   useOutsideLinks();
   const [starting, setStarting] = useState(false);
+  const dev = useInstance(demo);
   const working = count("working");
   const mood: WardMood = waiting > 0 ? "alert" : working === 0 ? "sleep" : "watch";
   useEffect(() => setWardFavicon(mood), [mood]);
@@ -72,7 +75,7 @@ export function App() {
           Ward
         </h1>
         <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
-          <DevMarker />
+          {dev?.dev && <DevMarker branch={dev.branch} />}
           {/* While sessions wait, a narrow header gives the room to their creatures; the
               sentence stays for screen readers. */}
           <p
@@ -81,6 +84,7 @@ export function App() {
             className={cn(
               "shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums",
               waiting > 0 ? "text-status-waiting-foreground @max-[40rem]:sr-only" : "text-muted-foreground",
+              dev?.dev && "@max-[40rem]:sr-only", // the branch gets the room
             )}
           >
             <span className="@[40rem]:hidden">{short}</span>
@@ -89,6 +93,7 @@ export function App() {
           <NeedsYou sessions={sessions} now={now} />
         </div>
         <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-3">
+          {dev && !dev.dev && <DevButton />}
           <NewSessionHeaderButton open={starting} onToggle={() => setStarting(!starting)} />
           <ShortcutsButton open={keys.help} onToggle={() => keys.setHelp(!keys.help)} />
           {snapshot && <SoundToggle on={snapshot.sound} />}
@@ -98,11 +103,7 @@ export function App() {
       {keys.help && <ShortcutsHelp />}
       </header>
 
-      {snapshot && !snapshot.hooks && !demo && sessions.length > 0 && (
-        <p className="mx-4 mt-3 text-[12px] text-subtle-foreground">
-          Hooks are not set up yet, so permission prompts and cost do not show.
-        </p>
-      )}
+      {snapshot && <ConnectNotice connection={snapshot.connection} demo={demo} />}
 
       {snapshot && <GlobalArea snapshot={snapshot} now={now} demo={demo} />}
 
@@ -149,38 +150,6 @@ export function App() {
       </main>
       <ShortcutMessage message={keys.message} />
     </div>
-  );
-}
-
-/**
- * Says when this page comes from the dev server (dev.ward.localhost, a branch in
- * progress) and not the main one, with the branch, so the two are never mixed up.
- */
-function DevMarker() {
-  const [branch, setBranch] = useState<string>();
-  useEffect(() => {
-    if (demo) return;
-    const check = () =>
-      fetch("/api/instance")
-        .then((r) => r.json() as Promise<{ dev: boolean; branch: string }>)
-        .then((i) => setBranch(i.dev ? i.branch || "detached" : undefined), () => {});
-    check();
-    addEventListener("focus", check);
-    return () => removeEventListener("focus", check);
-  }, []);
-  useEffect(() => {
-    document.title = branch ? `Ward dev · ${branch}` : "Ward";
-  }, [branch]);
-  if (!branch) return null;
-  return (
-    <span
-      title={`The dev server: branch ${branch}, from the ward-dev worktree. The main Ward is at ward.localhost.`}
-      className="inline-flex h-5 max-w-full min-w-0 shrink items-center gap-1 rounded-sm bg-primary/15 px-1.5 font-mono text-[11px] leading-none font-normal text-primary"
-    >
-      {/* In a sidebar the colour says "dev", so the branch gets the room. */}
-      <span className="hidden shrink-0 @[40rem]:inline">dev ·</span>
-      <span className="min-w-0 truncate">{branch}</span>
-    </span>
   );
 }
 

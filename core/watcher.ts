@@ -11,6 +11,8 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { BranchPrs } from "./branch-prs.ts";
+import { readConnection } from "./connect.ts";
+import { DATA_DIR } from "./data-dir.ts";
 import { GitHub } from "./github.ts";
 import { HookStore } from "./hooks.ts";
 import { sessionWork } from "./work.ts";
@@ -28,7 +30,7 @@ import { ServiceScanner, type FoundService } from "./services.ts";
 import { exitChoice, keysFor, parseMenu, pressKeys, readScreen, typeText } from "./screen.ts";
 import { ancestorIn, focus, forget, terminalOf } from "./terminal.ts";
 import { TranscriptReader } from "./transcript.ts";
-import type { Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
+import type { Connection, Job, Project, Service, Session, SessionState, Snapshot } from "./types.ts";
 
 const run = promisify(execFile);
 const CLAUDE = join(homedir(), ".claude");
@@ -92,7 +94,7 @@ export class Watcher {
   private busy = false;
   private last = "";
   private listeners = new Set<(s: Snapshot) => void>();
-  private hooks = new HookStore();
+  private hooks = new HookStore(join(DATA_DIR, "status-lines.json"));
   readonly github = new GitHub(() => this.emit());
   readonly branchPrs = new BranchPrs(() => this.emit());
   private usage = new SkillUsageScanner();
@@ -102,7 +104,7 @@ export class Watcher {
   private found: FoundService[] = [];
   private servicesTimer?: ReturnType<typeof setTimeout>;
   private summarizer = new Summarizer(() => void this.tick());
-  private hooksSeen = false;
+  private connection?: Connection;
   private firstScan = true;
   private scanned!: () => void;
   /** Settles once the first scan of the sessions is done (the first snapshot can come earlier, from GitHub). */
@@ -113,7 +115,7 @@ export class Watcher {
 
   start(intervalMs = 1000) {
     if (this.timer) return;
-    void this.tick();
+    void this.hooks.load().then(() => this.tick());
     this.timer = setInterval(() => void this.tick(), intervalMs);
     this.github.start();
     this.usageTimer = setInterval(() => void this.usage.scan(), 5 * 60_000);
@@ -283,7 +285,6 @@ export class Watcher {
 
   /** A Claude Code hook event, from bin/ward-hook. */
   hook(payload: unknown) {
-    this.hooksSeen = true;
     if (this.hooks.event(payload)) void this.tick();
   }
 
@@ -327,7 +328,7 @@ export class Watcher {
     return {
       now: Date.now(),
       sound: this.sound,
-      hooks: this.hooksSeen,
+      connection: this.connection,
       prs: this.github.state,
       branches: this.branchPrs.state,
       branchesError: this.branchPrs.error,
@@ -412,6 +413,7 @@ export class Watcher {
       this.firstScan = false;
       const shown = new Set([...this.tracked.values()].map((t) => t.session.projectKey));
       await this.checkRepos(shown);
+      this.connection = await readConnection();
       this.github.setRepos([...this.projects.values()].filter((p) => shown.has(p.key) && p.repo).map((p) => p.repo!));
       this.branchPrs.setBranches([...this.tracked.values()].flatMap(({ session: s }) =>
         s.state === "ended" ? [] : (s.work ?? []).flatMap((w) => (w.repo && w.branch && w.sha ? [{ repo: w.repo, branch: w.branch, sha: w.sha }] : [])),
@@ -628,14 +630,17 @@ export class Watcher {
     s.outcome = state === "idle" ? firstSentence(r?.lastReply) : undefined;
     s.outcomeAt = r?.lastReplyAt;
     s.recap = r?.recap;
-    s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now) : undefined;
+    const others = [...this.tracked.values()].flatMap((o) =>
+      o !== t && o.reader ? [{ cwd: o.session.cwd, edited: o.reader.edited, shell: o.reader.shell }] : [],
+    );
+    s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now, others) : undefined;
     s.plan = await readyPlan(entry.sessionId);
     s.planned = !!s.plan || (await hasPlan(entry.sessionId)) || undefined;
     if (s.plan && r?.lastPrompt && (r.lastPromptAt ?? 0) > s.plan.updatedAt && saysStart(r.lastPrompt)) {
       await settlePlan(entry.sessionId, s.plan); // you typed it instead
       s.plan = undefined;
     }
-    s.work = await sessionWork(s.cwd, s.files, r?.shell, s.activeSince, now);
+    s.work = await sessionWork(s.cwd, s.files, r?.shell, s.activeSince, now, others);
 
     // While a session waits, read its menu from the screen, so the window can offer the same choices.
     s.menu = state === "waiting" && canAct(s) ? await this.readMenu(terminal) : undefined;
