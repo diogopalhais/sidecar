@@ -253,6 +253,20 @@ export function demoSnapshot(): Snapshot {
         },
       }),
       base({
+        key: "plan",
+        title: "Search across notes",
+        state: "idle",
+        stateSince: now - 2 * min,
+        branch: "main",
+        outcome: "The plan is ready for your review.",
+        plan: {
+          path: "/Users/me/.claude/plans/plan-drafts/plan-for-review.md",
+          title: "Search across every note, with filters by tag and date, and results as you type",
+          parts: ["Index the notes", "Search field and results", "Filters by tag and date", "Keyboard shortcuts", "Tests", "Order and release"],
+          updatedAt: now - 2 * min,
+        },
+      }),
+      base({
         key: "s",
         title: "RSS feed",
         state: "idle",

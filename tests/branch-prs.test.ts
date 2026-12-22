@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildBranchQuery, toBranchStatuses } from "../core/branch-prs.ts";
 import { sessionBranches } from "../core/branches.ts";
-import { prPrompt, withoutPr } from "../core/pr.ts";
+import { mergePrompt, prPrompt, toMerge, withoutPr } from "../core/pr.ts";
 
 const b = { repo: "o/r", branch: "feat", sha: "h", dir: "~/r" };
 const node = (extra: object = {}) => ({
@@ -76,6 +76,18 @@ test("Create PR: only for a pushed branch with commits that no PR holds", () => 
   const prompt = prPrompt([b], { "o/r#feat": status([]) })!;
   assert.match(prompt, /- feat into main, in o\/r \(~\/r, 2 commits\)/);
   assert.match(prompt, /Do not merge/);
+});
+
+test("Merge: only when GitHub allows it and no check fails or still runs", () => {
+  const offer = (extra: object) => toMerge([b], { "o/r#feat": status([node(extra)]) });
+  assert.equal(offer({}).length, 1); // no checks at all
+  assert.equal(offer(checks(run("a", "COMPLETED", "SUCCESS"), run("b", "COMPLETED", "SKIPPED"))).length, 1);
+  assert.equal(offer({ mergeStateStatus: "UNSTABLE", ...checks(run("optional", "COMPLETED", "FAILURE")) }).length, 0);
+  assert.equal(offer({ mergeStateStatus: "UNSTABLE", ...checks(run("a", "IN_PROGRESS")) }).length, 0);
+  assert.equal(offer({ mergeStateStatus: "BLOCKED" }).length, 0);
+  assert.equal(offer({ state: "MERGED" }).length, 0);
+  assert.equal(mergePrompt([]), undefined);
+  assert.match(mergePrompt(offer({}))!, /- #1 into main: https:\/\/github.com\/o\/r\/pull\/1 \(I looked at commit h\)/);
 });
 
 test("branch names are quoted in the query", () => {

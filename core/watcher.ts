@@ -15,6 +15,7 @@ import { sessionBranches } from "./branches.ts";
 import { GitHub } from "./github.ts";
 import { HookStore } from "./hooks.ts";
 import { readPlan } from "./plan.ts";
+import { readyPlan, saysStart, settlePlan, startPrompt } from "./plan-file.ts";
 import { firstSentence, suggestion } from "./suggest.ts";
 import { SUMMARIZER_DIR, Summarizer } from "./summarize.ts";
 import { fileChanges } from "./files.ts";
@@ -176,6 +177,34 @@ export class Watcher {
     await typeText(terminal, message);
     await new Promise((r) => setTimeout(r, 150)); // let the paste land before Enter
     await pressKeys(terminal, ["enter"]);
+  }
+
+  /** Asks an idle session to implement the plan it wrote. `updatedAt` is the version on the card: a newer one must be seen first. */
+  async startPlan(key: string, updatedAt: number) {
+    const { s, plan } = await this.planOf(key);
+    if (plan.updatedAt !== updatedAt) throw new Error("The plan changed just now. Look at it again, then start it.");
+    await this.reply(key, startPrompt(plan));
+    await settlePlan(s.sessionId, plan);
+    void this.tick();
+  }
+
+  /** Takes a plan off the card without starting it. The file stays. */
+  async hidePlan(key: string) {
+    const { s, plan } = await this.planOf(key);
+    await settlePlan(s.sessionId, plan);
+    void this.tick();
+  }
+
+  async openPlan(key: string) {
+    await openInEditor((await this.planOf(key)).plan.path);
+  }
+
+  private async planOf(key: string) {
+    const s = this.tracked.get(key)?.session;
+    if (!s) throw new Error("This session is no longer running.");
+    const plan = await readyPlan(s.sessionId);
+    if (!plan) throw new Error("This session has no plan to start.");
+    return { s, plan };
   }
 
   /** Runs /compact in an idle session, typed as you would, so its slash menu picks it. */
@@ -598,6 +627,11 @@ export class Watcher {
     s.outcomeAt = r?.lastReplyAt;
     s.recap = r?.recap;
     s.files = r && (r.edited.size || r.shell.length) ? await fileChanges(s.cwd, r.edited, r.shell, now) : undefined;
+    s.plan = await readyPlan(entry.sessionId);
+    if (s.plan && r?.lastPrompt && (r.lastPromptAt ?? 0) > s.plan.updatedAt && saysStart(r.lastPrompt)) {
+      await settlePlan(entry.sessionId, s.plan); // you typed it instead
+      s.plan = undefined;
+    }
     s.branches = await sessionBranches(s.cwd, s.files, r?.shell, s.activeSince, now);
 
     // While a session waits, read its menu from the screen, so the window can offer the same choices.

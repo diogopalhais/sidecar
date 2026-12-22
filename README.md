@@ -42,7 +42,8 @@ Ward does three jobs: it shows the state of each session, it shows the state of 
 ### Act from the window
 
 - **Answer:** allow or deny permission prompts, answer questions, reply, compact, stop, or jump to the session's pane. When Claude asks to go ahead, the card shows what it will do, summarised by Claude Haiku, with an Ok button.
-- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Create PR, once a branch is pushed, asks Claude to open its pull request. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
+- **Start a plan:** when a session has written a plan for you, its card shows the plan’s title and parts. Open it in your editor, ask for changes, or start it with one click.
+- **Finish the work:** Commit and push asks Claude to commit its own changes and push the branch. Create PR, once a branch is pushed, asks Claude to open its pull request. Merge, once GitHub allows it and every check is ok, asks Claude to check again and merge it. Close ends a session with /exit, stops its background tasks and the services it started, and removes its card. Stop ends a leftover service with the processes it started.
 - **Start:** a new iTerm tab running `claude` in any project or recent folder. A folder that is not on GitHub gets a helper that writes the prompt to publish it.
 - **Keyboard:** ↑ ↓ move between sessions, `a` allows, `d` denies, `r` replies, `j` jumps, `.` stops, `n` starts a new session, `?` lists them all.
 

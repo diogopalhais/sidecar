@@ -33,6 +33,7 @@ export class TranscriptReader {
   model?: string;
   contextTokens?: number;
   lastPrompt?: string;
+  lastPromptAt?: number;
   /** The text of Claude's last reply in the current turn; cleared by a new prompt. */
   lastReply?: string;
   lastReplyAt?: number;
@@ -264,6 +265,7 @@ export class TranscriptReader {
     // Skip wrappers Claude Code adds around commands and reminders.
     if (!clean || clean.startsWith("<")) return;
     this.lastPrompt = clean.slice(0, 300);
+    this.lastPromptAt = time;
     this.lastReply = undefined;
     this.pending.clear();
     for (const run of this.shellById.values()) run.to ??= time; // interrupted: it never got a result

@@ -18,7 +18,8 @@ import { ActivityPanel, RunningAgents } from "./Activity.tsx";
 import { Progress, useOpen } from "./Progress.tsx";
 import { Reports } from "./Reports.tsx";
 import { Changes } from "./Changes.tsx";
-import { BranchesProvider, CreatePrButton, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
+import { BranchesProvider, CreatePrButton, MergeButton, PullRequests as SessionPrs, useSessionPrs } from "./SessionPr.tsx";
+import { PlanCard } from "./Plan.tsx";
 import { JobPanel } from "./Job.tsx";
 import { useSnapshot } from "./useSnapshot.ts";
 import { REVEAL, reveal } from "./reveal.ts";
@@ -754,7 +755,8 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
           {idle && contextHigh(s) && <CompactButton session={s} onError={fail} />}
           {idle && <SyncButton session={s} onError={fail} />}
           {idle && <CreatePrButton session={s} onError={fail} />}
-          {idle && !s.suggestion && !replying && (
+          {idle && <MergeButton session={s} onError={fail} />}
+          {idle && !s.suggestion && !s.plan && !replying && (
             <ReplyButton
               onClick={() => {
                 setReplying(true);
@@ -781,6 +783,7 @@ function Row({ session: s, now, pr, nested = false }: { session: Session; now: n
             )}
             <JobPanel session={s} now={now} />
 
+            {s.plan && !ended && <PlanCard session={s} plan={s.plan} idle={idle} replying={replying} onReply={() => setReplying(true)} onError={fail} />}
             {idle && s.suggestion && (
               <Suggestion session={s} replying={replying} onReply={() => setReplying(true)} onJump={jump} onError={fail} />
             )}

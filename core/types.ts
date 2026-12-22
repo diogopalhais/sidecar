@@ -153,6 +153,7 @@ export interface Session {
   outcomeAt?: number; // when that reply was written
   recap?: { text: string; at: number }; // Claude Code's own "while you were away" summary, the latest one
   files?: FileChanges; // files this session edited, with their git state
+  plan?: ReadyPlan; // a plan the session wrote that you have not started
   branches?: SessionBranch[]; // the pushed branches this session works on, its own folder's first
   permissionMode?: string; // from hook events: "default", "plan", "acceptEdits", "auto", "bypassPermissions"
   job?: Job; // a background job's own record, for background sessions
@@ -171,6 +172,14 @@ export interface FileChanges {
   edited: { path: string; label: string; uncommitted: boolean; outside: boolean }[]; // outside: in no git repo
   ahead?: number; // commits not yet pushed, in the repos these files are in or where the session made a commit
   unpushedIn?: string[]; // the folders of the repos with those commits, with ~ for home
+}
+
+/** A plan file a session wrote for you to approve. */
+export interface ReadyPlan {
+  path: string;
+  title: string;
+  parts: string[]; // its section headings
+  updatedAt: number;
 }
 
 /** A branch on GitHub that a session works on: checked out in its folder, or in another repo or worktree it committed in. */
